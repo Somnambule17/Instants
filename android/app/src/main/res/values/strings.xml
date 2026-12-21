@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">VerreCal</string>
+    <string name="widget_name">VerreCal — Calendrier Liquid Glass</string>
+    <string name="widget_description">Widget calendrier et agenda entièrement personnalisable avec effets Liquid Glass, numéros de semaine ISO 8601 et jours fériés français.</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "VerreCal",
+  "description": "Studio web de widgets calendrier Android Liquid Glass avec projet Android natif Kotlin et compilation APK via GitHub Actions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

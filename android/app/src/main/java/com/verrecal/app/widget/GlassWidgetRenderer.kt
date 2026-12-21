@@ -1,0 +1,348 @@
+package com.verrecal.app.widget
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import com.verrecal.app.data.CalendarRepository
+import com.verrecal.app.data.DeviceEvent
+import com.verrecal.app.data.FrenchCalendarUtils
+import com.verrecal.app.model.WidgetConfig
+import java.time.LocalDate
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+object GlassWidgetRenderer {
+
+    private fun parseHexColor(raw: String, fallback: Int): Int {
+        return runCatching {
+            if (raw.startsWith("rgba", ignoreCase = true)) {
+                fallback
+            } else {
+                Color.parseColor(raw)
+            }
+        }.getOrDefault(fallback)
+    }
+
+    private fun withAlpha(color: Int, alpha01: Float): Int {
+        val a = (alpha01.coerceIn(0f, 1f) * 255).toInt()
+        return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
+    }
+
+    fun render(
+        context: Context,
+        config: WidgetConfig,
+        widthPx: Int,
+        heightPx: Int,
+        monthOffset: Int
+    ): Bitmap {
+        val w = max(220, widthPx)
+        val h = max(160, heightPx)
+        val density = context.resources.displayMetrics.density
+        val dp = { v: Float -> v * density }
+
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        val outerMargin = if (config.layout.spacing.launcherPaddingCompensate) {
+            dp(max(0f, config.layout.spacing.outerMargin - 4f))
+        } else {
+            dp(config.layout.spacing.outerMargin)
+        }
+
+        val cardRect = RectF(outerMargin, outerMargin, w - outerMargin, h - outerMargin)
+        val corner = dp(config.glass.cornerRadius)
+
+        // Glass fill (solid or angled gradient)
+        val baseAlpha = (config.glass.opacity / 100f).coerceIn(0f, 1f)
+        val startColor = withAlpha(parseHexColor(config.glass.tintColor, Color.WHITE), baseAlpha)
+        val endColor = withAlpha(
+            parseHexColor(config.glass.tintColorEnd, Color.parseColor("#1e2d44")),
+            baseAlpha * 0.85f
+        )
+
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        if (config.glass.colorMode == "gradient") {
+            val rad = Math.toRadians(config.glass.gradientAngle.toDouble())
+            val dx = (cos(rad) * cardRect.width()).toFloat()
+            val dy = (sin(rad) * cardRect.height()).toFloat()
+            fillPaint.shader = LinearGradient(
+                cardRect.centerX() - dx / 2f,
+                cardRect.centerY() - dy / 2f,
+                cardRect.centerX() + dx / 2f,
+                cardRect.centerY() + dy / 2f,
+                startColor,
+                endColor,
+                Shader.TileMode.CLAMP
+            )
+        } else {
+            fillPaint.color = startColor
+        }
+        canvas.drawRoundRect(cardRect, corner, corner, fillPaint)
+
+        // Specular reflection overlay
+        if (config.glass.reflectionEnabled && config.glass.reflectionIntensity > 0f) {
+            val reflAlpha = (config.glass.reflectionIntensity / 100f) * 0.34f
+            val reflPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    cardRect.left,
+                    cardRect.top,
+                    cardRect.right,
+                    cardRect.bottom,
+                    intArrayOf(
+                        withAlpha(Color.WHITE, reflAlpha),
+                        Color.TRANSPARENT,
+                        withAlpha(Color.WHITE, reflAlpha * 0.32f)
+                    ),
+                    floatArrayOf(0f, 0.45f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRoundRect(cardRect, corner, corner, reflPaint)
+        }
+
+        // Border / iridescent Liquid Glass rim
+        if (config.glass.borderEnabled) {
+            val strokeW = dp(config.glass.borderWidth.coerceAtLeast(0.8f))
+            val inset = strokeW / 2f
+            val borderRect = RectF(
+                cardRect.left + inset,
+                cardRect.top + inset,
+                cardRect.right - inset,
+                cardRect.bottom - inset
+            )
+            val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = strokeW
+            }
+            if (config.glass.iridescent) {
+                val iAlpha = (config.glass.iridescentIntensity / 100f).coerceIn(0.15f, 1f)
+                borderPaint.shader = LinearGradient(
+                    borderRect.left,
+                    borderRect.top,
+                    borderRect.right,
+                    borderRect.bottom,
+                    intArrayOf(
+                        withAlpha(Color.parseColor("#a5f3fc"), iAlpha),
+                        withAlpha(Color.parseColor("#f9a8d4"), iAlpha * 0.85f),
+                        withAlpha(Color.parseColor("#fde68a"), iAlpha * 0.72f),
+                        withAlpha(Color.parseColor("#93c5fd"), iAlpha)
+                    ),
+                    null,
+                    Shader.TileMode.CLAMP
+                )
+            } else {
+                borderPaint.color = parseHexColor(config.glass.borderColor, Color.WHITE)
+            }
+            canvas.drawRoundRect(borderRect, corner, corner, borderPaint)
+        }
+
+        // Calendar content geometry
+        val padL = cardRect.left + dp(config.layout.spacing.paddingLeft)
+        val padT = cardRect.top + dp(config.layout.spacing.paddingTop)
+        val padR = cardRect.right - dp(config.layout.spacing.paddingRight)
+        val padB = cardRect.bottom - dp(config.layout.spacing.paddingBottom)
+        val contentW = padR - padL
+
+        val today = LocalDate.now()
+        val viewDate = today.plusMonths(monthOffset.toLong()).withDayOfMonth(1)
+        val holidays = if (config.calendar.specialDays.showFrenchHolidays) {
+            FrenchCalendarUtils.frenchHolidays(viewDate.year)
+        } else {
+            emptyMap()
+        }
+
+        val eventsEnd = viewDate.plusMonths(1).plusDays(config.sources.horizonDays.toLong())
+        val deviceEvents: List<DeviceEvent> = CalendarRepository.queryEvents(
+            context,
+            viewDate.minusDays(7),
+            eventsEnd,
+            config.sources
+        )
+        val eventsByDay = deviceEvents.groupBy { it.date }
+
+        val headerColor = parseHexColor(config.calendar.colors.headerColor, Color.WHITE)
+        val subtitleColor = parseHexColor(config.calendar.colors.subtitleColor, Color.LTGRAY)
+
+        // Header text + navigation glyphs
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = headerColor
+            textSize = dp(15f)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val monthTitle = "${FrenchCalendarUtils.MONTH_NAMES_FR[viewDate.monthValue - 1]} ${viewDate.year}"
+        val headerBaseline = padT + dp(18f)
+        canvas.drawText(monthTitle, padL, headerBaseline, headerPaint)
+
+        val navPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = headerColor
+            textSize = dp(16f)
+            textAlign = Paint.Align.CENTER
+        }
+        if (config.calendar.navigation.showArrows) {
+            canvas.drawText("‹", padR - dp(44f), headerBaseline, navPaint)
+            canvas.drawText("›", padR - dp(14f), headerBaseline, navPaint)
+        }
+
+        var cursorY = padT + dp(32f)
+
+        // Weekday row
+        val showWeeks = config.calendar.weekNumbers.enabled
+        val weekColW = if (showWeeks) dp(config.layout.spacing.weekColWidth) else 0f
+        val dayColW = (contentW - weekColW) / 7f
+
+        if (config.calendar.weekdays.visible) {
+            val wdPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = parseHexColor(config.calendar.weekdays.color, subtitleColor)
+                textSize = dp(config.calendar.weekdays.fontSize)
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val labels = when (config.calendar.weekdays.format) {
+                "short" -> FrenchCalendarUtils.WEEKDAYS_SHORT
+                "full" -> FrenchCalendarUtils.WEEKDAYS_FULL.map { it.take(4) }
+                else -> FrenchCalendarUtils.WEEKDAYS_LONG
+            }
+            val startX = padL + if (showWeeks && config.calendar.weekNumbers.position == "left") weekColW else 0f
+            for (i in 0..6) {
+                canvas.drawText(labels[i], startX + i * dayColW + dayColW / 2f, cursorY + dp(10f), wdPaint)
+            }
+            cursorY += dp(18f)
+        }
+
+        // Calendar grid
+        val showEventsList = config.calendar.viewMode == "combined" && (padB - cursorY) > dp(180f)
+        val gridBottom = if (showEventsList) {
+            cursorY + (padB - cursorY) * (config.layout.splitRatio / 100f)
+        } else {
+            padB
+        }
+
+        val firstOffset = (viewDate.dayOfWeek.value - 1) // Monday = 0
+        val startDate = viewDate.minusDays(firstOffset.toLong())
+        val rows = 6
+        val cellH = min(dp(config.layout.spacing.rowHeight), (gridBottom - cursorY) / rows)
+
+        val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = dp(config.calendar.dates.fontSize)
+            textAlign = Paint.Align.CENTER
+        }
+        val weekNumPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = parseHexColor(config.calendar.weekNumbers.color, subtitleColor)
+            textSize = dp(config.calendar.weekNumbers.fontSize)
+            textAlign = Paint.Align.CENTER
+        }
+        val todayBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = parseHexColor(config.calendar.today.bgColor, Color.parseColor("#e2a384"))
+        }
+        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        val gridStartX = padL + if (showWeeks && config.calendar.weekNumbers.position == "left") weekColW else 0f
+
+        for (r in 0 until rows) {
+            val rowTop = cursorY + r * cellH
+            val rowCenterY = rowTop + cellH / 2f
+            val rowStart = startDate.plusDays((r * 7).toLong())
+
+            if (showWeeks) {
+                val wkX = if (config.calendar.weekNumbers.position == "left") {
+                    padL + weekColW / 2f
+                } else {
+                    padR - weekColW / 2f
+                }
+                val wkLabel = FrenchCalendarUtils.isoWeekNumber(rowStart).toString().padStart(2, '0')
+                canvas.drawText(wkLabel, wkX, rowCenterY + dp(3f), weekNumPaint)
+            }
+
+            for (c in 0..6) {
+                val d = rowStart.plusDays(c.toLong())
+                val cx = gridStartX + c * dayColW + dayColW / 2f
+                val isToday = d == today && config.calendar.today.enabled
+                val isMonth = d.month == viewDate.month
+                val isHoliday = holidays.containsKey(d)
+                val dayEvs = eventsByDay[d].orEmpty()
+
+                if (isToday) {
+                    val radius = min(dayColW, cellH) * 0.42f * (config.calendar.today.sizeScale / 100f)
+                    if (config.calendar.today.shape == "circle") {
+                        canvas.drawCircle(cx, rowCenterY, radius, todayBgPaint)
+                    } else {
+                        val box = RectF(cx - radius, rowCenterY - radius, cx + radius, rowCenterY + radius)
+                        canvas.drawRoundRect(box, dp(config.calendar.dates.cornerRadius), dp(config.calendar.dates.cornerRadius), todayBgPaint)
+                    }
+                }
+
+                datePaint.color = when {
+                    isToday -> parseHexColor(config.calendar.today.textColor, Color.BLACK)
+                    isHoliday && isMonth -> parseHexColor(config.calendar.specialDays.frenchHolidayColor, Color.RED)
+                    !isMonth -> parseHexColor(config.calendar.colors.outOfMonthColor, subtitleColor)
+                    c >= 5 -> parseHexColor(config.calendar.dates.weekendTextColor, subtitleColor)
+                    else -> parseHexColor(config.calendar.dates.textColor, Color.WHITE)
+                }
+
+                canvas.drawText(d.dayOfMonth.toString(), cx, rowCenterY + dp(4f), datePaint)
+
+                // Colored event dots beneath date
+                if (dayEvs.isNotEmpty() && config.calendar.indicators.showDots) {
+                    val dots = dayEvs.take(config.calendar.indicators.maxPerDay)
+                    val dotR = dp(config.calendar.indicators.dotSize / 2f)
+                    val gap = dp(3f)
+                    val totalW = dots.size * (dotR * 2) + (dots.size - 1) * gap
+                    var dx = cx - totalW / 2f + dotR
+                    val dy = rowCenterY + dp(9f)
+                    for (ev in dots) {
+                        dotPaint.color = if (ev.color != 0) ev.color else Color.parseColor("#60a5fa")
+                        canvas.drawCircle(dx, dy, dotR, dotPaint)
+                        dx += dotR * 2 + gap
+                    }
+                }
+            }
+        }
+
+        // Upcoming events list in combined mode
+        if (showEventsList) {
+            val listTop = gridBottom + dp(config.layout.spacing.elementGap)
+            val upcoming = deviceEvents
+                .filter { !it.date.isBefore(today) }
+                .take(config.sources.maxEvents)
+
+            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = parseHexColor(config.sources.fields.textColor, Color.WHITE)
+                textSize = dp(config.sources.fields.fontSize)
+            }
+            val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = parseHexColor(config.sources.fields.secondaryColor, subtitleColor)
+                textSize = dp(max(9f, config.sources.fields.fontSize - 2f))
+            }
+
+            if (upcoming.isEmpty()) {
+                canvas.drawText(config.sources.fields.emptyMessage, padL, listTop + dp(14f), metaPaint)
+            } else {
+                var ey = listTop
+                val rowH = dp(24f)
+                for (ev in upcoming) {
+                    if (ey + rowH > padB) break
+                    val barColor = if (ev.color != 0) ev.color else Color.parseColor("#60a5fa")
+                    dotPaint.color = barColor
+                    canvas.drawRoundRect(
+                        RectF(padL, ey + dp(3f), padL + dp(3f), ey + rowH - dp(5f)),
+                        dp(2f), dp(2f), dotPaint
+                    )
+                    val timeLabel = CalendarRepository.formatTime(ev.startTime, config.sources.fields.timeFormat)
+                    canvas.drawText(timeLabel, padL + dp(10f), ey + dp(15f), metaPaint)
+                    canvas.drawText(ev.title, padL + dp(56f), ey + dp(15f), titlePaint)
+                    ey += rowH
+                }
+            }
+        }
+
+        return bitmap
+    }
+}

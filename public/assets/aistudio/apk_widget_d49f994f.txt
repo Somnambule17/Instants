@@ -1,0 +1,319 @@
+# Cahier des charges – Application Android de widgets calendrier personnalisables
+
+## 1. Présentation du projet
+
+Je souhaite créer une application Android permettant de concevoir des widgets de calendrier et d’agenda entièrement personnalisables.
+
+L’objectif est de proposer une application offrant une très grande liberté de personnalisation, notamment au niveau :
+- De l’apparence générale des widgets.
+- De la transparence et des effets visuels de type Liquid Glass.
+- De l’affichage du calendrier.
+- Des événements et informations affichés.
+- Des dimensions et de l’organisation du contenu.
+- Des couleurs, formes, bordures, ombres et effets lumineux.
+
+L'application doit permettre de créer des widgets esthétiques, modernes, élégants et adaptés à différents styles d'écran d'accueil Android.
+
+**Principe fondamental :** privilégier une personnalisation maximale. L'utilisateur doit pouvoir régler individuellement presque tous les paramètres, plutôt que d'être limité à quelques thèmes prédéfinis.
+
+---
+
+# 2. Transparence et apparence Liquid Glass
+
+Cette catégorie est entièrement définie.
+
+## 2.1. Opacité et transparence
+
+Prévoir un réglage d'opacité allant de 0 à 100 %.
+
+L'utilisateur doit pouvoir régler précisément le niveau de transparence du fond du widget.
+
+## 2.2. Flou d'arrière-plan
+
+Prévoir un réglage indépendant de l'intensité du flou.
+
+L'utilisateur doit pouvoir choisir entre :
+- Aucun flou.
+- Flou léger.
+- Flou moyen.
+- Flou important.
+- Flou maximal.
+
+L'intensité doit être réglable.
+
+## 2.3. Styles de verre
+
+Tous les styles doivent être disponibles et sélectionnables :
+
+- Verre clair.
+- Verre sombre.
+- Verre teinté.
+- Verre dynamique avec reflets et effets lumineux.
+- Possibilité de personnaliser les différents styles.
+
+## 2.4. Couleurs du verre
+
+Prévoir :
+- Choix libre de la couleur.
+- Palettes de couleurs prédéfinies.
+- Dégradés personnalisés.
+- Réglage de l'intensité de la teinte.
+- Possibilité de sauvegarder ses propres couleurs et combinaisons.
+
+## 2.5. Bordures
+
+Personnalisation complète des bordures :
+
+- Activation ou désactivation.
+- Couleur.
+- Épaisseur.
+- Style.
+- Intensité lumineuse.
+- Effet irisé.
+- Possibilité de régler individuellement chaque paramètre.
+
+## 2.6. Ombres et reflets
+
+Prévoir une personnalisation indépendante de chaque effet :
+
+- Intensité.
+- Direction.
+- Diffusion.
+- Douceur.
+- Couleur.
+- Position.
+- Activation ou désactivation.
+
+L'objectif est de pouvoir obtenir un rendu de verre réaliste et raffiné.
+
+---
+
+# 3. Personnalisation du calendrier
+
+Cette catégorie est également définie et validée.
+
+## 3.1. Modes d'affichage
+
+Proposer tous les modes suivants :
+
+- Calendrier mensuel.
+- Calendrier hebdomadaire.
+- Calendrier quotidien.
+- Calendrier combiné avec une liste d'événements.
+
+L'utilisateur doit pouvoir choisir le mode adapté à chaque widget.
+
+## 3.2. Apparence des dates
+
+Personnalisation complète de l'apparence des jours :
+
+- Forme : cercle, carré, rectangle ou rectangle arrondi.
+- Couleur de fond.
+- Couleur des chiffres.
+- Taille des chiffres.
+- Contours.
+- Mise en évidence des dates particulières.
+- Apparence des week-ends.
+- Apparence des jours contenant des événements.
+- Espacement entre les dates.
+
+Chaque élément doit être réglable indépendamment.
+
+## 3.3. Affichage des événements
+
+Plusieurs modes d'affichage doivent être disponibles et combinables :
+
+- Points colorés sous les dates.
+- Barres colorées.
+- Noms des événements.
+- Indicateurs visuels personnalisés.
+
+L'utilisateur doit pouvoir régler les couleurs, les dimensions et le style de ces indicateurs.
+
+## 3.4. Jours de la semaine
+
+Personnalisation complète des intitulés :
+
+- Abréviations courtes.
+- Abréviations longues.
+- Noms complets.
+- Taille du texte.
+- Police.
+- Couleur.
+- Épaisseur du texte.
+- Espacement.
+- Alignement.
+- Possibilité de masquer les intitulés.
+
+## 3.5. Navigation dans le calendrier
+
+Prévoir plusieurs méthodes de navigation :
+
+- Flèche pour le mois précédent.
+- Flèche pour le mois suivant.
+- Glissement horizontal.
+- Sélection directe d'un mois.
+- Sélection directe d'une année.
+- Sélection d'une date.
+- Bouton « Aujourd'hui ».
+
+## 3.6. Couleurs du calendrier
+
+Personnalisation complète des couleurs :
+
+- Choix libre des couleurs.
+- Palettes prédéfinies.
+- Dégradés.
+- Couleurs automatiques inspirées des paramètres Android ou du fond d'écran.
+- Couleurs indépendantes pour les dates, textes, week-ends, événements et titres.
+- Possibilité de sauvegarder ses propres palettes.
+
+## 3.7. Numéros de semaine
+
+Prévoir :
+- Activation ou désactivation.
+- Position personnalisable.
+- Taille.
+- Couleur.
+- Police.
+- Style.
+- Numérotation ISO 8601, adaptée à la France (semaine commençant le lundi).
+
+## 3.8. Jours particuliers et périodes spéciales
+
+Prévoir la possibilité d'afficher :
+
+- Jours fériés français.
+- Fêtes et anniversaires.
+- Dates personnelles.
+- Vacances scolaires.
+- Congés et absences.
+- Périodes personnalisées.
+
+Chaque catégorie doit pouvoir être activée ou désactivée indépendamment.
+
+L'utilisateur doit pouvoir personnaliser les couleurs, icônes et styles de chaque catégorie.
+
+## 3.9. Mise en évidence du jour actuel
+
+Personnalisation complète du jour actuel :
+
+- Forme.
+- Couleur de fond.
+- Couleur du chiffre.
+- Contour.
+- Effet lumineux.
+- Intensité.
+- Taille.
+- Épaisseur.
+- Possibilité de désactiver la mise en évidence.
+
+---
+
+# 4. Tailles et formats des widgets
+
+Cette catégorie est en cours de définition.
+
+## 4.1. Adaptation des dimensions
+
+Choix validé : système entièrement adaptable.
+
+Prévoir :
+- Plusieurs tailles prédéfinies.
+- Redimensionnement horizontal.
+- Redimensionnement vertical.
+- Adaptation automatique du contenu.
+- Réorganisation automatique des éléments selon la place disponible.
+- Présentations compactes ou détaillées.
+
+Le widget doit exploiter intelligemment l'espace disponible.
+
+Important : respecter les possibilités réelles du système Android et du launcher utilisé. Le redimensionnement doit notamment tenir compte de la grille de l'écran d'accueil.
+
+## 4.2. Organisation du contenu selon la taille
+
+Choix validé : personnalisation totale.
+
+L'utilisateur doit pouvoir :
+- Choisir les éléments visibles dans chaque format.
+- Définir les informations prioritaires.
+- Choisir entre l'affichage du calendrier et celui des événements.
+- Modifier l'ordre des informations.
+- Masquer ou afficher certains éléments.
+- Créer une configuration différente pour chaque taille de widget.
+- Conserver une adaptation automatique en complément.
+
+Chaque format doit pouvoir avoir sa propre organisation.
+
+## 4.3. Espacement et proportions
+
+Une personnalisation avancée est souhaitée.
+
+Les paramètres envisagés sont :
+- Marges intérieures.
+- Marges extérieures.
+- Espacement entre les éléments.
+- Proportions générales.
+- Largeur des colonnes.
+- Hauteur des lignes.
+
+L'objectif est de pouvoir régler indépendamment les différents espaces et proportions.
+
+Le choix final de cette sous-partie reste à confirmer.
+
+---
+
+# 5. Principes généraux de conception
+
+Les principes suivants doivent guider le développement :
+
+1. **Personnalisation maximale :** éviter les réglages trop limités.
+2. **Indépendance des widgets :** chaque widget doit pouvoir avoir sa propre apparence et sa propre configuration.
+3. **Modularité :** permettre d'activer ou de désactiver les différents éléments.
+4. **Adaptabilité :** les widgets doivent s'adapter à leurs dimensions.
+5. **Simplicité d'utilisation :** malgré le nombre de réglages, l'interface de configuration doit rester claire.
+6. **Liberté esthétique :** permettre de créer des styles différents, du plus minimaliste au plus travaillé.
+7. **Sauvegarde :** prévoir la possibilité de conserver ses configurations et palettes personnalisées.
+
+# 6. Contraintes techniques à prendre en compte
+
+L'application doit être conçue pour Android.
+
+Il faudra tenir compte :
+- Des limitations techniques des widgets Android.
+- Des dimensions imposées par les launchers.
+- Des possibilités réelles de transparence et de flou.
+- Des performances et de la consommation de mémoire.
+- De la mise à jour des événements.
+- De la gestion des différentes instances de widgets.
+
+**Attention concernant Liquid Glass :** les widgets Android classiques ne permettent pas toujours de réaliser un véritable flou dynamique du contenu situé derrière eux. Il faudra donc prévoir une solution de rendu adaptée ou une simulation esthétique lorsque le système ne permet pas l'effet réel.
+
+# 7. État d'avancement
+
+| Catégorie | État |
+|---|---|
+| Transparence et Liquid Glass | Terminée |
+| Personnalisation du calendrier | Terminée |
+| Tailles et formats | En cours |
+| Espacements et proportions | À confirmer |
+| Autres réglages et fonctionnalités | À définir |
+
+# 8. Consigne pour la suite du projet
+
+Je souhaite continuer à construire ce cahier des charges progressivement, étape par étape.
+
+Il ne faut pas commencer immédiatement le développement de l'application.
+
+La méthode de travail souhaitée est la suivante :
+
+1. Présenter une fonctionnalité ou un paramètre à la fois.
+2. Proposer plusieurs choix clairement expliqués.
+3. Prévoir systématiquement une option permettant une personnalisation complète.
+4. Me laisser choisir et valider.
+5. Enregistrer les décisions prises.
+6. Passer à l'étape suivante sans revenir inutilement sur les choix déjà validés.
+
+Je privilégie généralement les options offrant le plus de liberté de personnalisation.
+
+L'objectif final est d'obtenir un cahier des charges suffisamment complet pour pouvoir ensuite concevoir et développer une application Android de widgets calendrier particulièrement personnalisable.
