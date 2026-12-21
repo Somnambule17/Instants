@@ -16,7 +16,7 @@ import { AndroidPhoneCanvas } from './components/AndroidPhoneCanvas';
 import { InspectorPanel } from './components/InspectorPanel';
 import { AndroidProjectModal } from './components/AndroidProjectModal';
 
-const STORAGE_WIDGETS_KEY = 'verrecal_widgets_v1';
+const STORAGE_WIDGETS_KEY = 'verrecal_widgets_v2';
 const STORAGE_PALETTES_KEY = 'verrecal_palettes_v1';
 const STORAGE_WALLPAPER_KEY = 'verrecal_wallpaper_v1';
 
@@ -187,42 +187,42 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen lg:h-screen flex flex-col bg-[#f4f5f7] text-slate-900">
+    <div className="min-h-screen lg:h-screen flex flex-col bg-[#0b0e14] text-slate-100">
       {/* Clean 3-zone top bar */}
-      <header className="h-14 px-5 lg:px-6 bg-white border-b border-slate-200 flex items-center justify-between gap-8 shrink-0">
+      <header className="h-14 px-5 lg:px-6 bg-[#0e1218] border-b border-white/[0.08] flex items-center justify-between gap-8 shrink-0">
         <a
           href="#top"
-          className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+          className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0"
         >
           VerreCal
         </a>
 
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-400">
           <button
             type="button"
             onClick={() => updateActiveWidget((p) => ({ ...p, calendar: { ...p.calendar, viewMode: 'month' } }))}
-            className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+            className="hover:text-white transition-colors whitespace-nowrap shrink-0"
           >
             Mensuel
           </button>
           <button
             type="button"
             onClick={() => updateActiveWidget((p) => ({ ...p, calendar: { ...p.calendar, viewMode: 'week' } }))}
-            className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+            className="hover:text-white transition-colors whitespace-nowrap shrink-0"
           >
             Hebdomadaire
           </button>
           <button
             type="button"
             onClick={() => updateActiveWidget((p) => ({ ...p, calendar: { ...p.calendar, viewMode: 'day' } }))}
-            className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+            className="hover:text-white transition-colors whitespace-nowrap shrink-0"
           >
             Quotidien
           </button>
           <button
             type="button"
             onClick={() => updateActiveWidget((p) => ({ ...p, calendar: { ...p.calendar, viewMode: 'combined' } }))}
-            className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+            className="hover:text-white transition-colors whitespace-nowrap shrink-0"
           >
             Combiné
           </button>
@@ -232,7 +232,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setAndroidModalOpen(true)}
-            className="px-4 py-2 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+            className="px-4 py-2 text-xs font-semibold text-slate-950 bg-[#7da2d9] rounded-lg hover:bg-[#93b4e4] transition-all active:scale-95 whitespace-nowrap shrink-0"
           >
             Projet Android & APK
           </button>

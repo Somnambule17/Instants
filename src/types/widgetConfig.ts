@@ -190,6 +190,8 @@ export interface EventFieldsConfig {
 
 export interface SourcesConfig {
   enabledCalendarIds: string[];
+  syncIntervalMinutes: number; // 0 = realtime, 15, 30, 60, 360, -1 = manual
+  syncOnlyOnWifi: boolean;
   horizonDays: number; // 1 | 7 | 14 | 30
   maxEvents: number; // 1-12
   showAllDay: boolean;

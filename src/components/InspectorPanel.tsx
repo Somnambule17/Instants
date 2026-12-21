@@ -9,6 +9,14 @@ import {
   Download,
   Upload,
   Trash2,
+  ChevronDown,
+  Droplets,
+  Calendar,
+  LayoutGrid,
+  RefreshCw,
+  Layers,
+  Check,
+  Clock,
 } from 'lucide-react';
 import {
   BlurPreset,
@@ -36,7 +44,7 @@ import {
   createDefaultWidgetConfig,
 } from '../data/calendarData';
 
-type InspectorTab = 'glass' | 'calendar' | 'layout' | 'data' | 'presets';
+type InspectorTab = 'glass' | 'calendar' | 'layout' | 'sync' | 'presets';
 
 interface InspectorPanelProps {
   config: WidgetConfig;
@@ -50,19 +58,56 @@ interface InspectorPanelProps {
   onImportJson: (jsonText: string) => boolean;
 }
 
-const Section: React.FC<{ title: string; children: React.ReactNode; action?: React.ReactNode }> = ({
-  title,
-  children,
-  action,
-}) => (
-  <div className="py-4 border-b border-slate-200 last:border-b-0 space-y-3">
-    <div className="flex items-center justify-between gap-2">
-      <h3 className="text-[13px] font-semibold text-slate-900 tracking-tight">{title}</h3>
-      {action}
+const SYNC_INTERVALS: Array<{ value: number; label: string; hint: string }> = [
+  { value: 0, label: 'Temps réel', hint: 'Instantanée' },
+  { value: 15, label: '15 min', hint: 'Fréquente' },
+  { value: 30, label: '30 min', hint: 'Équilibrée' },
+  { value: 60, label: '1 heure', hint: 'Économe' },
+  { value: 360, label: '6 heures', hint: 'Batterie +' },
+  { value: -1, label: 'Manuelle', hint: 'Au clic' },
+];
+
+const AccordionSection: React.FC<{
+  title: string;
+  subtitle?: string;
+  defaultOpen?: boolean;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}> = ({ title, subtitle, defaultOpen = false, action, children }) => {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="rounded-xl bg-[#141a23] border border-white/[0.07] overflow-hidden transition-colors">
+      <div className="flex items-center justify-between gap-2 px-3.5 py-3">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="flex-1 flex items-center justify-between gap-2 text-left min-w-0 group focus-visible:outline-none"
+        >
+          <div className="min-w-0">
+            <h3 className="text-[13px] font-semibold text-slate-100 tracking-tight group-hover:text-white transition-colors">
+              {title}
+            </h3>
+            {subtitle && !open && (
+              <p className="text-[11px] text-slate-400 truncate mt-0.5">{subtitle}</p>
+            )}
+          </div>
+          <ChevronDown
+            className={`w-4 h-4 text-slate-400 group-hover:text-slate-200 transition-transform duration-200 shrink-0 ${
+              open ? 'rotate-180 text-slate-200' : ''
+            }`}
+          />
+        </button>
+        {action && <div className="shrink-0">{action}</div>}
+      </div>
+      {open && (
+        <div className="px-3.5 pb-3.5 pt-1 border-t border-white/[0.06] space-y-3.5">
+          {children}
+        </div>
+      )}
     </div>
-    <div className="space-y-3">{children}</div>
-  </div>
-);
+  );
+};
 
 const SliderRow: React.FC<{
   label: string;
@@ -73,10 +118,10 @@ const SliderRow: React.FC<{
   unit?: string;
   onChange: (value: number) => void;
 }> = ({ label, value, min, max, step = 1, unit = '', onChange }) => (
-  <div className="space-y-1.5">
+  <div className="space-y-2">
     <div className="flex items-center justify-between text-xs">
-      <span className="text-slate-600">{label}</span>
-      <span className="font-mono text-[11px] text-slate-900 tabular-nums">
+      <span className="text-slate-300">{label}</span>
+      <span className="font-mono text-[11px] text-slate-100 tabular-nums px-1.5 py-0.5 rounded bg-white/[0.06]">
         {value}
         {unit}
       </span>
@@ -99,27 +144,29 @@ const ToggleRow: React.FC<{
   checked: boolean;
   onChange: (checked: boolean) => void;
 }> = ({ label, description, checked, onChange }) => (
-  <label className="flex items-center justify-between gap-3 cursor-pointer">
+  <div className="flex items-center justify-between gap-3">
     <div className="min-w-0">
-      <span className="block text-xs font-medium text-slate-700">{label}</span>
-      {description && <span className="block text-[11px] text-slate-500">{description}</span>}
+      <span className="block text-xs font-medium text-slate-200">{label}</span>
+      {description && <span className="block text-[11px] text-slate-400 mt-0.5">{description}</span>}
     </div>
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className={`relative w-9 h-5 rounded-full transition-colors shrink-0 ${
-        checked ? 'bg-slate-900' : 'bg-slate-200'
+      className={`relative w-10 h-[22px] rounded-full transition-all duration-200 active:scale-95 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7da2d9]/60 ${
+        checked
+          ? 'bg-[#7da2d9] shadow-[0_0_12px_rgba(125,162,217,0.38)]'
+          : 'bg-white/[0.12] hover:bg-white/[0.18]'
       }`}
     >
       <span
-        className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
-          checked ? 'translate-x-4' : 'translate-x-0'
+        className={`absolute top-[3px] left-[3px] w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+          checked ? 'translate-x-[18px]' : 'translate-x-0'
         }`}
       />
     </button>
-  </label>
+  </div>
 );
 
 const ColorRow: React.FC<{
@@ -130,16 +177,18 @@ const ColorRow: React.FC<{
   const safeHex = value.startsWith('#') && (value.length === 7 || value.length === 4) ? value : '#ffffff';
   return (
     <div className="flex items-center justify-between gap-3">
-      <span className="text-xs text-slate-600">{label}</span>
-      <div className="flex items-center gap-2">
-        <span className="font-mono text-[11px] text-slate-500 tabular-nums uppercase">{value.slice(0, 12)}</span>
+      <span className="text-xs text-slate-300">{label}</span>
+      <label className="flex items-center gap-2 px-2 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] cursor-pointer transition-colors active:scale-95">
+        <span className="font-mono text-[10px] text-slate-300 tabular-nums uppercase">
+          {safeHex}
+        </span>
         <input
           type="color"
           value={safeHex}
           onChange={(e) => onChange(e.target.value)}
-          className="w-7 h-7 rounded-md border border-slate-200 bg-white cursor-pointer p-0.5"
+          className="w-5 h-5 rounded border-0 bg-transparent cursor-pointer p-0"
         />
-      </div>
+      </label>
     </div>
   );
 };
@@ -154,21 +203,24 @@ function SegmentedRow<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
-      {options.map((opt) => (
-        <button
-          key={opt.value}
-          type="button"
-          onClick={() => onChange(opt.value)}
-          className={`flex-1 px-2 py-1.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap ${
-            opt.value === value
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          {opt.label}
-        </button>
-      ))}
+    <div className="flex items-center gap-1 p-1 bg-[#0b0e14] border border-white/[0.06] rounded-xl">
+      {options.map((opt) => {
+        const active = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChange(opt.value)}
+            className={`flex-1 px-2 py-1.5 text-[11px] font-medium rounded-lg transition-all duration-150 active:scale-[0.96] whitespace-nowrap ${
+              active
+                ? 'bg-[#222c3c] text-white shadow-sm ring-1 ring-white/10'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -176,7 +228,7 @@ function SegmentedRow<T extends string>({
 const BLOCK_LABELS: Record<ContentBlockId, string> = {
   header: 'En-tête & navigation',
   calendar: 'Grille calendrier',
-  events: 'Liste d’événements',
+  events: 'Liste d’événements (désactivée)',
   tasks: 'Tâches & rappels',
 };
 
@@ -205,6 +257,31 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   const [tab, setTab] = useState<InspectorTab>('glass');
   const [paletteName, setPaletteName] = useState('');
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [lastSyncText, setLastSyncText] = useState<string>('Synchronisé à l’instant');
+  const [justReset, setJustReset] = useState(false);
+
+  const currentSyncInterval = config.sources.syncIntervalMinutes ?? 30;
+  const currentSyncLabel =
+    SYNC_INTERVALS.find((s) => s.value === currentSyncInterval)?.label || '30 min';
+
+  const handleManualSync = () => {
+    if (syncing) return;
+    setSyncing(true);
+    setTimeout(() => {
+      const now = new Date();
+      setLastSyncText(
+        `Synchronisé à ${now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+      );
+      setSyncing(false);
+    }, 650);
+  };
+
+  const handleReset = () => {
+    onChange(() => createDefaultWidgetConfig(config.id, config.name));
+    setJustReset(true);
+    setTimeout(() => setJustReset(false), 1200);
+  };
 
   const moveItem = <T,>(arr: T[], idx: number, dir: -1 | 1): T[] => {
     const target = idx + dir;
@@ -214,7 +291,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     return copy;
   };
 
-  const setPadding = (side: 'paddingTop' | 'paddingRight' | 'paddingBottom' | 'paddingLeft', val: number) => {
+  const setPadding = (
+    side: 'paddingTop' | 'paddingRight' | 'paddingBottom' | 'paddingLeft',
+    val: number
+  ) => {
     onChange((prev) => ({
       ...prev,
       layout: {
@@ -269,61 +349,81 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     }));
   };
 
-  const tabs: Array<{ id: InspectorTab; label: string }> = [
-    { id: 'glass', label: 'Verre' },
-    { id: 'calendar', label: 'Calendrier' },
-    { id: 'layout', label: 'Format' },
-    { id: 'data', label: 'Données' },
-    { id: 'presets', label: 'Modèles' },
+  const tabs: Array<{ id: InspectorTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+    { id: 'glass', label: 'Verre', icon: Droplets },
+    { id: 'calendar', label: 'Calendrier', icon: Calendar },
+    { id: 'layout', label: 'Format', icon: LayoutGrid },
+    { id: 'sync', label: 'Sync', icon: RefreshCw },
+    { id: 'presets', label: 'Modèles', icon: Layers },
   ];
 
   return (
-    <aside className="w-full lg:w-[390px] xl:w-[410px] shrink-0 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col min-h-0">
-      {/* Widget name editor & tab navigation */}
-      <div className="px-4 pt-3.5 pb-2 border-b border-slate-200 space-y-3 shrink-0">
+    <aside className="w-full lg:w-[396px] xl:w-[416px] shrink-0 bg-[#0e1218] text-slate-200 border-t lg:border-t-0 lg:border-l border-white/[0.08] flex flex-col min-h-0">
+      {/* Top header inside dark settings panel */}
+      <div className="px-4 pt-4 pb-3 border-b border-white/[0.07] space-y-3 shrink-0">
         <div className="flex items-center justify-between gap-2">
-          <input
-            type="text"
-            value={config.name}
-            onChange={(e) => onChange((prev) => ({ ...prev, name: e.target.value }))}
-            aria-label="Nom du widget"
-            className="font-display text-sm font-semibold text-slate-900 bg-transparent border border-transparent hover:border-slate-200 focus:border-slate-400 focus:outline-none rounded-md px-1.5 py-0.5 -ml-1.5 flex-1 min-w-0"
-          />
+          <div className="min-w-0 flex-1">
+            <input
+              type="text"
+              value={config.name}
+              onChange={(e) => onChange((prev) => ({ ...prev, name: e.target.value }))}
+              aria-label="Nom du widget"
+              className="w-full font-display text-[15px] font-semibold text-white bg-transparent border border-transparent hover:border-white/10 focus:border-[#7da2d9]/60 focus:bg-white/[0.04] focus:outline-none rounded-lg px-2 py-1 -ml-2 transition-colors"
+            />
+          </div>
           <button
             type="button"
-            onClick={() => onChange(() => createDefaultWidgetConfig(config.id, config.name))}
-            title="Réinitialiser ce widget"
-            className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-900 px-2 py-1 rounded-md hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0"
+            onClick={handleReset}
+            title="Réinitialiser les réglages"
+            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.07] transition-all active:scale-95 whitespace-nowrap shrink-0"
           >
-            <RotateCcw className="w-3 h-3" />
-            Réinit.
+            {justReset ? (
+              <>
+                <Check className="w-3 h-3 text-emerald-400" />
+                Réinit.
+              </>
+            ) : (
+              <>
+                <RotateCcw className="w-3 h-3" />
+                Réinit.
+              </>
+            )}
           </button>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`flex-1 py-1.5 px-1.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap ${
-                tab === t.id
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+        {/* Sleek dark icon tab bar */}
+        <div className="grid grid-cols-5 gap-1 p-1 bg-[#090c11] border border-white/[0.07] rounded-xl">
+          {tabs.map(({ id, label, icon: Icon }) => {
+            const active = tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-lg text-[10px] font-medium transition-all duration-150 active:scale-95 ${
+                  active
+                    ? 'bg-[#1d2635] text-white shadow-sm ring-1 ring-white/10'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#7da2d9]' : 'text-slate-500'}`} />
+                <span className="truncate">{label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Scrollable tab body */}
-      <div className="flex-1 overflow-y-auto px-4 inspector-scroll">
+      {/* Scrollable collapsible accordion body */}
+      <div className="flex-1 overflow-y-auto px-3.5 py-3.5 space-y-2.5 inspector-scroll">
         {/* TAB 1: LIQUID GLASS */}
         {tab === 'glass' && (
           <>
-            <Section title="Transparence & flou">
+            <AccordionSection
+              title="Transparence & flou"
+              subtitle={`Opacité ${config.glass.opacity} % · Flou ${config.glass.blurRadius} px`}
+              defaultOpen
+            >
               <SliderRow
                 label="Opacité du fond"
                 value={config.glass.opacity}
@@ -333,7 +433,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 onChange={(opacity) => onChange((p) => ({ ...p, glass: { ...p.glass, opacity } }))}
               />
               <div className="space-y-1.5">
-                <span className="text-xs text-slate-600">Niveau de flou</span>
+                <span className="text-xs text-slate-300">Niveau de flou</span>
                 <SegmentedRow<BlurPreset>
                   value={config.glass.blurPreset}
                   onChange={(blurPreset) =>
@@ -356,7 +456,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 />
               </div>
               <SliderRow
-                label="Intensité précise du flou"
+                label="Intensité du flou"
                 value={config.glass.blurRadius}
                 min={0}
                 max={40}
@@ -371,9 +471,13 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 unit=" px"
                 onChange={(cornerRadius) => onChange((p) => ({ ...p, glass: { ...p.glass, cornerRadius } }))}
               />
-            </Section>
+            </AccordionSection>
 
-            <Section title="Style & couleurs du verre">
+            <AccordionSection
+              title="Style & couleurs"
+              subtitle={config.glass.colorMode === 'gradient' ? 'Dégradé personnalisé' : 'Couleur unie'}
+              defaultOpen
+            >
               <SegmentedRow<GlassStyle>
                 value={config.glass.style}
                 onChange={(style) => onChange((p) => ({ ...p, glass: { ...p.glass, style } }))}
@@ -393,14 +497,14 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 ]}
               />
               <ColorRow
-                label={config.glass.colorMode === 'gradient' ? 'Couleur de départ' : 'Couleur de teinte'}
+                label={config.glass.colorMode === 'gradient' ? 'Début' : 'Teinte'}
                 value={config.glass.tintColor}
                 onChange={(tintColor) => onChange((p) => ({ ...p, glass: { ...p.glass, tintColor } }))}
               />
               {config.glass.colorMode === 'gradient' && (
                 <>
                   <ColorRow
-                    label="Couleur de fin"
+                    label="Fin"
                     value={config.glass.tintColorEnd}
                     onChange={(tintColorEnd) => onChange((p) => ({ ...p, glass: { ...p.glass, tintColorEnd } }))}
                   />
@@ -417,7 +521,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 </>
               )}
               <SliderRow
-                label="Intensité de la teinte"
+                label="Intensité de teinte"
                 value={config.glass.tintIntensity}
                 min={0}
                 max={100}
@@ -427,13 +531,16 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               <button
                 type="button"
                 onClick={applyWallpaperPalette}
-                className="w-full py-1.5 px-3 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+                className="w-full py-2 px-3 text-xs font-medium text-slate-100 bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.08] rounded-xl transition-all active:scale-[0.98]"
               >
-                Inspirer les couleurs du fond d’écran actuel
+                Adapter au fond d’écran actuel
               </button>
-            </Section>
+            </AccordionSection>
 
-            <Section title="Bordures & effet irisé">
+            <AccordionSection
+              title="Bordures & effet irisé"
+              subtitle={config.glass.borderEnabled ? (config.glass.iridescent ? 'Irisé actif' : 'Bordure simple') : 'Désactivées'}
+            >
               <ToggleRow
                 label="Afficher la bordure"
                 checked={config.glass.borderEnabled}
@@ -472,7 +579,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                           { value: 'solid', label: 'Pleine' },
                           { value: 'dashed', label: 'Tirets' },
                           { value: 'double', label: 'Double' },
-                          { value: 'glow', label: 'Lumineuse' },
+                          { value: 'glow', label: 'Lumière' },
                         ]}
                       />
                       {config.glass.borderStyle === 'glow' && (
@@ -500,9 +607,12 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   />
                 </>
               )}
-            </Section>
+            </AccordionSection>
 
-            <Section title="Ombres & reflets">
+            <AccordionSection
+              title="Ombres & reflets"
+              subtitle={`Ombre ${config.glass.shadowEnabled ? `${config.glass.shadowIntensity} %` : 'off'} · Reflet ${config.glass.reflectionEnabled ? `${config.glass.reflectionIntensity} %` : 'off'}`}
+            >
               <ToggleRow
                 label="Activer les ombres"
                 checked={config.glass.shadowEnabled}
@@ -595,14 +705,14 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   />
                 </>
               )}
-            </Section>
+            </AccordionSection>
           </>
         )}
 
         {/* TAB 2: CALENDAR */}
         {tab === 'calendar' && (
           <>
-            <Section title="Mode d’affichage">
+            <AccordionSection title="Mode d’affichage" defaultOpen>
               <SegmentedRow<CalendarViewMode>
                 value={config.calendar.viewMode}
                 onChange={(viewMode) => onChange((p) => ({ ...p, calendar: { ...p.calendar, viewMode } }))}
@@ -613,9 +723,12 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   { value: 'combined', label: 'Combiné' },
                 ]}
               />
-            </Section>
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                Les détails d’événements s’ouvrent dans une bulle centrale quand vous touchez un jour.
+              </p>
+            </AccordionSection>
 
-            <Section title="Apparence des dates">
+            <AccordionSection title="Dates & jour actuel" defaultOpen>
               <SegmentedRow<DateShape>
                 value={config.calendar.dates.shape}
                 onChange={(shape) =>
@@ -664,14 +777,14 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 }
               />
               <ColorRow
-                label="Couleur des chiffres"
+                label="Chiffres"
                 value={config.calendar.dates.textColor}
                 onChange={(textColor) =>
                   onChange((p) => ({ ...p, calendar: { ...p.calendar, dates: { ...p.calendar.dates, textColor } } }))
                 }
               />
               <ColorRow
-                label="Couleur week-ends"
+                label="Week-ends"
                 value={config.calendar.dates.weekendTextColor}
                 onChange={(weekendTextColor) =>
                   onChange((p) => ({
@@ -681,29 +794,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 }
               />
               <ToggleRow
-                label="Contour autour des jours"
-                checked={config.calendar.dates.borderEnabled}
-                onChange={(borderEnabled) =>
-                  onChange((p) => ({
-                    ...p,
-                    calendar: { ...p.calendar, dates: { ...p.calendar.dates, borderEnabled } },
-                  }))
-                }
-              />
-              <ToggleRow
-                label="Contour des jours avec événements"
-                checked={config.calendar.dates.eventDayBorderEnabled}
-                onChange={(eventDayBorderEnabled) =>
-                  onChange((p) => ({
-                    ...p,
-                    calendar: { ...p.calendar, dates: { ...p.calendar.dates, eventDayBorderEnabled } },
-                  }))
-                }
-              />
-            </Section>
-
-            <Section title="Jour actuel">
-              <ToggleRow
                 label="Mettre en évidence aujourd’hui"
                 checked={config.calendar.today.enabled}
                 onChange={(enabled) =>
@@ -712,37 +802,15 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               />
               {config.calendar.today.enabled && (
                 <>
-                  <SegmentedRow<DateShape>
-                    value={config.calendar.today.shape}
-                    onChange={(shape) =>
-                      onChange((p) => ({ ...p, calendar: { ...p.calendar, today: { ...p.calendar.today, shape } } }))
-                    }
-                    options={[
-                      { value: 'circle', label: 'Cercle' },
-                      { value: 'square', label: 'Carré' },
-                      { value: 'rounded', label: 'Arrondi' },
-                      { value: 'rect', label: 'Rect.' },
-                    ]}
-                  />
                   <ColorRow
-                    label="Fond"
+                    label="Fond du jour actuel"
                     value={config.calendar.today.bgColor}
                     onChange={(bgColor) =>
                       onChange((p) => ({ ...p, calendar: { ...p.calendar, today: { ...p.calendar.today, bgColor } } }))
                     }
                   />
-                  <ColorRow
-                    label="Chiffre"
-                    value={config.calendar.today.textColor}
-                    onChange={(textColor) =>
-                      onChange((p) => ({
-                        ...p,
-                        calendar: { ...p.calendar, today: { ...p.calendar.today, textColor } },
-                      }))
-                    }
-                  />
                   <ToggleRow
-                    label="Effet lumineux"
+                    label="Halo lumineux"
                     checked={config.calendar.today.glowEnabled}
                     onChange={(glowEnabled) =>
                       onChange((p) => ({
@@ -751,39 +819,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       }))
                     }
                   />
-                  {config.calendar.today.glowEnabled && (
-                    <SliderRow
-                      label="Intensité du halo"
-                      value={config.calendar.today.glowIntensity}
-                      min={0}
-                      max={100}
-                      unit=" %"
-                      onChange={(glowIntensity) =>
-                        onChange((p) => ({
-                          ...p,
-                          calendar: { ...p.calendar, today: { ...p.calendar.today, glowIntensity } },
-                        }))
-                      }
-                    />
-                  )}
-                  <SliderRow
-                    label="Échelle"
-                    value={config.calendar.today.sizeScale}
-                    min={80}
-                    max={118}
-                    unit=" %"
-                    onChange={(sizeScale) =>
-                      onChange((p) => ({
-                        ...p,
-                        calendar: { ...p.calendar, today: { ...p.calendar.today, sizeScale } },
-                      }))
-                    }
-                  />
                 </>
               )}
-            </Section>
+            </AccordionSection>
 
-            <Section title="Indicateurs d’événements">
+            <AccordionSection title="Indicateurs d’événements">
               <ToggleRow
                 label="Points colorés"
                 checked={config.calendar.indicators.showDots}
@@ -804,16 +844,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   }))
                 }
               />
-              <ToggleRow
-                label="Nom d’événement dans la case"
-                checked={config.calendar.indicators.showNames}
-                onChange={(showNames) =>
-                  onChange((p) => ({
-                    ...p,
-                    calendar: { ...p.calendar, indicators: { ...p.calendar.indicators, showNames } },
-                  }))
-                }
-              />
               <SegmentedRow<IndicatorPosition>
                 value={config.calendar.indicators.position}
                 onChange={(position) =>
@@ -829,7 +859,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 ]}
               />
               <SliderRow
-                label="Taille des indicateurs"
+                label="Taille"
                 value={config.calendar.indicators.dotSize}
                 min={3}
                 max={7}
@@ -841,11 +871,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   }))
                 }
               />
-            </Section>
+            </AccordionSection>
 
-            <Section title="Jours de la semaine">
+            <AccordionSection title="Semaines & jours particuliers">
               <ToggleRow
-                label="Afficher les intitulés"
+                label="Intitulés des jours"
                 checked={config.calendar.weekdays.visible}
                 onChange={(visible) =>
                   onChange((p) => ({
@@ -865,8 +895,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       }))
                     }
                     options={[
-                      { value: 'short', label: 'Court (L)' },
-                      { value: 'long', label: 'Moyen (Lun)' },
+                      { value: 'short', label: 'L' },
+                      { value: 'long', label: 'Lun' },
                       { value: 'full', label: 'Complet' },
                     ]}
                   />
@@ -884,41 +914,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       { value: 'right', label: 'Droite' },
                     ]}
                   />
-                  <SliderRow
-                    label="Taille du texte"
-                    value={config.calendar.weekdays.fontSize}
-                    min={8}
-                    max={13}
-                    unit=" px"
-                    onChange={(fontSize) =>
-                      onChange((p) => ({
-                        ...p,
-                        calendar: { ...p.calendar, weekdays: { ...p.calendar.weekdays, fontSize } },
-                      }))
-                    }
-                  />
-                  <SliderRow
-                    label="Espacement lettres"
-                    value={config.calendar.weekdays.letterSpacing}
-                    min={0}
-                    max={3}
-                    step={0.2}
-                    unit=" px"
-                    onChange={(letterSpacing) =>
-                      onChange((p) => ({
-                        ...p,
-                        calendar: { ...p.calendar, weekdays: { ...p.calendar.weekdays, letterSpacing } },
-                      }))
-                    }
-                  />
                 </>
               )}
-            </Section>
-
-            <Section title="Numéros de semaine (ISO 8601)">
               <ToggleRow
-                label="Afficher les numéros de semaine"
-                description="Semaine commençant le lundi (France)"
+                label="Numéros de semaine (ISO 8601)"
                 checked={config.calendar.weekNumbers.enabled}
                 onChange={(enabled) =>
                   onChange((p) => ({
@@ -928,7 +927,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 }
               />
               {config.calendar.weekNumbers.enabled && (
-                <>
+                <div className="grid grid-cols-2 gap-2">
                   <SegmentedRow<WeekNumberPosition>
                     value={config.calendar.weekNumbers.position}
                     onChange={(position) =>
@@ -938,8 +937,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       }))
                     }
                     options={[
-                      { value: 'left', label: 'À gauche' },
-                      { value: 'right', label: 'À droite' },
+                      { value: 'left', label: 'Gauche' },
+                      { value: 'right', label: 'Droite' },
                     ]}
                   />
                   <SegmentedRow<WeekNumberStyle>
@@ -951,16 +950,12 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       }))
                     }
                     options={[
-                      { value: 'plain', label: 'Simple' },
                       { value: 'muted', label: 'Discret' },
                       { value: 'boxed', label: 'Encadré' },
                     ]}
                   />
-                </>
+                </div>
               )}
-            </Section>
-
-            <Section title="Jours particuliers & périodes">
               <ToggleRow
                 label="Jours fériés français"
                 checked={config.calendar.specialDays.showFrenchHolidays}
@@ -1001,9 +996,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   }))
                 }
               />
-            </Section>
+            </AccordionSection>
 
-            <Section title="Navigation">
+            <AccordionSection title="Navigation">
               <ToggleRow
                 label="Flèches précédent / suivant"
                 checked={config.calendar.navigation.showArrows}
@@ -1026,7 +1021,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               />
               <ToggleRow
                 label="Sélecteur mois / année"
-                description="Cliquer sur le titre du mois dans le widget"
                 checked={config.calendar.navigation.allowMonthYearPicker}
                 onChange={(allowMonthYearPicker) =>
                   onChange((p) => ({
@@ -1048,14 +1042,18 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   }))
                 }
               />
-            </Section>
+            </AccordionSection>
           </>
         )}
 
         {/* TAB 3: FORMAT & SPACING */}
         {tab === 'layout' && (
           <>
-            <Section title="Dimensions Android (grille)">
+            <AccordionSection
+              title="Taille sur l’écran Android"
+              subtitle={`Grille ${config.layout.gridCols} × ${config.layout.gridRows}`}
+              defaultOpen
+            >
               <div className="grid grid-cols-3 gap-1.5">
                 {[
                   [2, 2],
@@ -1073,10 +1071,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       onClick={() =>
                         onChange((p) => ({ ...p, layout: { ...p.layout, gridCols: c, gridRows: r } }))
                       }
-                      className={`py-1.5 rounded-lg text-xs font-medium tabular-nums border transition-colors ${
+                      className={`py-2 rounded-xl text-xs font-medium tabular-nums border transition-all active:scale-95 ${
                         active
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                          ? 'bg-[#7da2d9] text-slate-950 border-[#7da2d9] shadow-[0_0_12px_rgba(125,162,217,0.3)]'
+                          : 'bg-[#0b0e14] text-slate-300 border-white/[0.08] hover:border-white/20 hover:text-white'
                       }`}
                     >
                       {c} × {r}
@@ -1098,77 +1096,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 max={5}
                 onChange={(gridRows) => onChange((p) => ({ ...p, layout: { ...p.layout, gridRows } }))}
               />
-            </Section>
+            </AccordionSection>
 
-            <Section title="Organisation & ordre des blocs">
-              <div className="space-y-1.5">
-                {config.layout.contentOrder.map((blockId, idx) => (
-                  <div
-                    key={blockId}
-                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-200"
-                  >
-                    <label className="flex items-center gap-2 min-w-0 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={config.layout.visibleBlocks[blockId]}
-                        onChange={(e) =>
-                          onChange((p) => ({
-                            ...p,
-                            layout: {
-                              ...p.layout,
-                              visibleBlocks: { ...p.layout.visibleBlocks, [blockId]: e.target.checked },
-                            },
-                          }))
-                        }
-                        className="rounded border-slate-300 text-slate-900 focus:ring-slate-400"
-                      />
-                      <span className="text-xs font-medium text-slate-800 truncate">{BLOCK_LABELS[blockId]}</span>
-                    </label>
-                    <div className="flex items-center gap-0.5 shrink-0">
-                      <button
-                        type="button"
-                        disabled={idx === 0}
-                        onClick={() =>
-                          onChange((p) => ({
-                            ...p,
-                            layout: { ...p.layout, contentOrder: moveItem(p.layout.contentOrder, idx, -1) },
-                          }))
-                        }
-                        className="p-1 rounded text-slate-500 hover:bg-slate-200 disabled:opacity-30"
-                      >
-                        <ArrowUp className="w-3 h-3" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === config.layout.contentOrder.length - 1}
-                        onClick={() =>
-                          onChange((p) => ({
-                            ...p,
-                            layout: { ...p.layout, contentOrder: moveItem(p.layout.contentOrder, idx, 1) },
-                          }))
-                        }
-                        className="p-1 rounded text-slate-500 hover:bg-slate-200 disabled:opacity-30"
-                      >
-                        <ArrowDown className="w-3 h-3" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {config.calendar.viewMode === 'combined' && (
-                <SliderRow
-                  label="Proportion calendrier / agenda"
-                  value={config.layout.splitRatio}
-                  min={35}
-                  max={75}
-                  unit=" %"
-                  onChange={(splitRatio) => onChange((p) => ({ ...p, layout: { ...p.layout, splitRatio } }))}
-                />
-              )}
-            </Section>
-
-            <Section
-              title="Espacements & proportions"
+            <AccordionSection
+              title="Marges & espacements"
+              defaultOpen
               action={
                 <button
                   type="button"
@@ -1181,11 +1113,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       },
                     }))
                   }
-                  className="inline-flex items-center gap-1 text-[11px] text-slate-600 hover:text-slate-900 px-2 py-0.5 rounded hover:bg-slate-100"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-300 hover:text-white px-2 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] active:scale-95 transition-all"
                 >
                   {config.layout.spacing.paddingLinked ? (
                     <>
-                      <Link2 className="w-3 h-3" />
+                      <Link2 className="w-3 h-3 text-[#7da2d9]" />
                       Liées
                     </>
                   ) : (
@@ -1263,7 +1195,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 }
               />
               <SliderRow
-                label="Largeur colonne semaine"
+                label="Colonne semaine"
                 value={config.layout.spacing.weekColWidth}
                 min={18}
                 max={38}
@@ -1276,17 +1208,17 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 }
               />
               <SliderRow
-                label="Hauteur des lignes de dates"
+                label="Hauteur max des lignes"
                 value={config.layout.spacing.rowHeight}
                 min={22}
-                max={46}
+                max={52}
                 unit=" px"
                 onChange={(rowHeight) =>
                   onChange((p) => ({ ...p, layout: { ...p.layout, spacing: { ...p.layout.spacing, rowHeight } } }))
                 }
               />
               <ToggleRow
-                label="Compenser le padding du launcher"
+                label="Compenser le padding launcher"
                 description="Rapproche le verre des bords Android"
                 checked={config.layout.spacing.launcherPaddingCompensate}
                 onChange={(launcherPaddingCompensate) =>
@@ -1296,57 +1228,200 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   }))
                 }
               />
-            </Section>
+            </AccordionSection>
+
+            <AccordionSection title="Ordre des blocs">
+              <div className="space-y-1.5">
+                {config.layout.contentOrder
+                  .filter((id) => id !== 'events')
+                  .map((blockId, idx, list) => (
+                    <div
+                      key={blockId}
+                      className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-[#0b0e14] border border-white/[0.06]"
+                    >
+                      <label className="flex items-center gap-2 min-w-0 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={config.layout.visibleBlocks[blockId]}
+                          onChange={(e) =>
+                            onChange((p) => ({
+                              ...p,
+                              layout: {
+                                ...p.layout,
+                                visibleBlocks: { ...p.layout.visibleBlocks, [blockId]: e.target.checked },
+                              },
+                            }))
+                          }
+                          className="rounded border-white/20 bg-white/5 text-[#7da2d9] focus:ring-[#7da2d9]"
+                        />
+                        <span className="text-xs font-medium text-slate-200 truncate">
+                          {BLOCK_LABELS[blockId]}
+                        </span>
+                      </label>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() =>
+                            onChange((p) => ({
+                              ...p,
+                              layout: {
+                                ...p.layout,
+                                contentOrder: moveItem(p.layout.contentOrder, p.layout.contentOrder.indexOf(blockId), -1),
+                              },
+                            }))
+                          }
+                          className="p-1 rounded text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-25 active:scale-90 transition-all"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === list.length - 1}
+                          onClick={() =>
+                            onChange((p) => ({
+                              ...p,
+                              layout: {
+                                ...p.layout,
+                                contentOrder: moveItem(p.layout.contentOrder, p.layout.contentOrder.indexOf(blockId), 1),
+                              },
+                            }))
+                          }
+                          className="p-1 rounded text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-25 active:scale-90 transition-all"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </AccordionSection>
           </>
         )}
 
-        {/* TAB 4: DATA, SOURCES & TASKS */}
-        {tab === 'data' && (
+        {/* TAB 4: GOOGLE SYNC & DATA */}
+        {tab === 'sync' && (
           <>
-            <Section title="Sources de calendriers (par widget)">
+            <AccordionSection
+              title="Fréquence de synchronisation"
+              subtitle={`Google Agenda · ${currentSyncLabel}`}
+              defaultOpen
+            >
+              <div className="grid grid-cols-2 gap-2">
+                {SYNC_INTERVALS.map((opt) => {
+                  const active = currentSyncInterval === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() =>
+                        onChange((p) => ({
+                          ...p,
+                          sources: { ...p.sources, syncIntervalMinutes: opt.value },
+                        }))
+                      }
+                      className={`group flex flex-col items-start px-3 py-2.5 rounded-xl border text-left transition-all duration-150 active:scale-[0.97] ${
+                        active
+                          ? 'bg-[#7da2d9]/18 border-[#7da2d9] text-white shadow-[0_0_16px_rgba(125,162,217,0.18)]'
+                          : 'bg-[#0b0e14] border-white/[0.08] text-slate-300 hover:border-white/20 hover:bg-white/[0.04]'
+                      }`}
+                    >
+                      <div className="w-full flex items-center justify-between gap-1">
+                        <span className="text-xs font-semibold">{opt.label}</span>
+                        {active && <Check className="w-3.5 h-3.5 text-[#7da2d9] shrink-0" />}
+                      </div>
+                      <span className={`text-[10px] mt-0.5 ${active ? 'text-slate-200/80' : 'text-slate-500'}`}>
+                        {opt.hint}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <ToggleRow
+                label="Synchroniser uniquement en Wi-Fi"
+                description="Préserve les données mobiles sur Android"
+                checked={config.sources.syncOnlyOnWifi ?? false}
+                onChange={(syncOnlyOnWifi) =>
+                  onChange((p) => ({ ...p, sources: { ...p.sources, syncOnlyOnWifi } }))
+                }
+              />
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 tabular-nums">
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  {lastSyncText}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleManualSync}
+                  disabled={syncing}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#7da2d9] text-slate-950 text-xs font-semibold hover:bg-[#93b4e4] transition-all active:scale-95 disabled:opacity-70 whitespace-nowrap shrink-0"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                  {syncing ? 'Synchro…' : 'Synchroniser'}
+                </button>
+              </div>
+            </AccordionSection>
+
+            <AccordionSection title="Agendas Google & sources" defaultOpen>
               <div className="space-y-2">
                 {CALENDAR_SOURCES.map((src) => {
                   const enabled = config.sources.enabledCalendarIds.includes(src.id);
                   return (
-                    <label
+                    <button
                       key={src.id}
-                      className="flex items-center justify-between gap-2 cursor-pointer py-1"
+                      type="button"
+                      onClick={() =>
+                        onChange((p) => ({
+                          ...p,
+                          sources: {
+                            ...p.sources,
+                            enabledCalendarIds: enabled
+                              ? p.sources.enabledCalendarIds.filter((id) => id !== src.id)
+                              : [...p.sources.enabledCalendarIds, src.id],
+                          },
+                        }))
+                      }
+                      className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl border text-left transition-all active:scale-[0.98] ${
+                        enabled
+                          ? 'bg-white/[0.05] border-white/[0.12]'
+                          : 'bg-[#0b0e14] border-white/[0.05] opacity-60 hover:opacity-90'
+                      }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <input
-                          type="checkbox"
-                          checked={enabled}
-                          onChange={(e) =>
-                            onChange((p) => ({
-                              ...p,
-                              sources: {
-                                ...p.sources,
-                                enabledCalendarIds: e.target.checked
-                                  ? [...p.sources.enabledCalendarIds, src.id]
-                                  : p.sources.enabledCalendarIds.filter((id) => id !== src.id),
-                              },
-                            }))
-                          }
-                          className="rounded border-slate-300 text-slate-900"
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: src.color }}
                         />
-                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: src.color }} />
                         <div className="min-w-0">
-                          <span className="block text-xs font-medium text-slate-800 truncate">{src.name}</span>
-                          <span className="block text-[11px] text-slate-500">{src.account}</span>
+                          <span className="block text-xs font-medium text-slate-100 truncate">
+                            {src.name}
+                          </span>
+                          <span className="block text-[10px] text-slate-400">{src.account}</span>
                         </div>
                       </div>
-                    </label>
+                      <span
+                        className={`w-4 h-4 rounded-md flex items-center justify-center shrink-0 transition-colors ${
+                          enabled ? 'bg-[#7da2d9] text-slate-950' : 'border border-white/25'
+                        }`}
+                      >
+                        {enabled && <Check className="w-3 h-3 stroke-[3]" />}
+                      </span>
+                    </button>
                   );
                 })}
               </div>
-            </Section>
+            </AccordionSection>
 
-            <Section title="Filtres d’événements">
+            <AccordionSection title="Filtres & bulle du jour">
               <div className="space-y-1.5">
-                <span className="text-xs text-slate-600">Horizon temporel</span>
+                <span className="text-xs text-slate-300">Horizon des événements</span>
                 <SegmentedRow
                   value={String(config.sources.horizonDays)}
-                  onChange={(v) => onChange((p) => ({ ...p, sources: { ...p.sources, horizonDays: Number(v) } }))}
+                  onChange={(v) =>
+                    onChange((p) => ({ ...p, sources: { ...p.sources, horizonDays: Number(v) } }))
+                  }
                   options={[
                     { value: '1', label: 'Jour' },
                     { value: '7', label: '7 j' },
@@ -1355,25 +1430,35 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   ]}
                 />
               </div>
-              <SliderRow
-                label="Nombre max d’événements"
-                value={config.sources.maxEvents}
-                min={1}
-                max={10}
-                onChange={(maxEvents) => onChange((p) => ({ ...p, sources: { ...p.sources, maxEvents } }))}
-              />
               <ToggleRow
                 label="Inclure « journée entière »"
                 checked={config.sources.showAllDay}
-                onChange={(showAllDay) => onChange((p) => ({ ...p, sources: { ...p.sources, showAllDay } }))}
+                onChange={(showAllDay) =>
+                  onChange((p) => ({ ...p, sources: { ...p.sources, showAllDay } }))
+                }
               />
               <ToggleRow
                 label="Inclure événements refusés"
                 checked={config.sources.showDeclined}
-                onChange={(showDeclined) => onChange((p) => ({ ...p, sources: { ...p.sources, showDeclined } }))}
+                onChange={(showDeclined) =>
+                  onChange((p) => ({ ...p, sources: { ...p.sources, showDeclined } }))
+                }
+              />
+              <SegmentedRow
+                value={config.sources.fields.timeFormat}
+                onChange={(timeFormat) =>
+                  onChange((p) => ({
+                    ...p,
+                    sources: { ...p.sources, fields: { ...p.sources.fields, timeFormat } },
+                  }))
+                }
+                options={[
+                  { value: '24h', label: 'Format 24 h' },
+                  { value: '12h', label: 'Format 12 h' },
+                ]}
               />
               <div className="space-y-1">
-                <label className="text-xs text-slate-600" htmlFor="keyword-filter">
+                <label className="text-xs text-slate-300" htmlFor="keyword-filter">
                   Filtrer par mot-clé
                 </label>
                 <input
@@ -1384,100 +1469,80 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     onChange((p) => ({ ...p, sources: { ...p.sources, keywordFilter: e.target.value } }))
                   }
                   placeholder="Ex. réunion, Lyon, anniversaire…"
-                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-slate-400"
+                  className="w-full px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 rounded-xl bg-[#0b0e14] border border-white/[0.08] focus:outline-none focus:border-[#7da2d9]/60"
                 />
               </div>
-            </Section>
-
-            <Section title="Champs affichés par événement">
-              <div className="space-y-1.5">
-                {config.sources.fields.order.map((fid, idx) => (
-                  <div
-                    key={fid}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200"
-                  >
-                    <label className="flex items-center gap-2 cursor-pointer min-w-0">
-                      <input
-                        type="checkbox"
-                        checked={config.sources.fields.visible[fid]}
-                        onChange={(e) =>
-                          onChange((p) => ({
-                            ...p,
-                            sources: {
-                              ...p.sources,
-                              fields: {
-                                ...p.sources.fields,
-                                visible: { ...p.sources.fields.visible, [fid]: e.target.checked },
+              <div className="space-y-1.5 pt-1">
+                <span className="text-xs text-slate-300">Champs affichés dans la bulle</span>
+                <div className="space-y-1">
+                  {config.sources.fields.order.map((fid, idx) => (
+                    <div
+                      key={fid}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#0b0e14] border border-white/[0.06]"
+                    >
+                      <label className="flex items-center gap-2 cursor-pointer min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={config.sources.fields.visible[fid]}
+                          onChange={(e) =>
+                            onChange((p) => ({
+                              ...p,
+                              sources: {
+                                ...p.sources,
+                                fields: {
+                                  ...p.sources.fields,
+                                  visible: { ...p.sources.fields.visible, [fid]: e.target.checked },
+                                },
                               },
-                            },
-                          }))
-                        }
-                        className="rounded border-slate-300 text-slate-900"
-                      />
-                      <span className="text-xs text-slate-800 truncate">{FIELD_LABELS[fid]}</span>
-                    </label>
-                    <div className="flex items-center gap-0.5 shrink-0">
-                      <button
-                        type="button"
-                        disabled={idx === 0}
-                        onClick={() =>
-                          onChange((p) => ({
-                            ...p,
-                            sources: {
-                              ...p.sources,
-                              fields: { ...p.sources.fields, order: moveItem(p.sources.fields.order, idx, -1) },
-                            },
-                          }))
-                        }
-                        className="p-1 rounded text-slate-500 hover:bg-slate-200 disabled:opacity-30"
-                      >
-                        <ArrowUp className="w-3 h-3" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === config.sources.fields.order.length - 1}
-                        onClick={() =>
-                          onChange((p) => ({
-                            ...p,
-                            sources: {
-                              ...p.sources,
-                              fields: { ...p.sources.fields, order: moveItem(p.sources.fields.order, idx, 1) },
-                            },
-                          }))
-                        }
-                        className="p-1 rounded text-slate-500 hover:bg-slate-200 disabled:opacity-30"
-                      >
-                        <ArrowDown className="w-3 h-3" />
-                      </button>
+                            }))
+                          }
+                          className="rounded border-white/20 bg-white/5 text-[#7da2d9]"
+                        />
+                        <span className="text-xs text-slate-200 truncate">{FIELD_LABELS[fid]}</span>
+                      </label>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() =>
+                            onChange((p) => ({
+                              ...p,
+                              sources: {
+                                ...p.sources,
+                                fields: { ...p.sources.fields, order: moveItem(p.sources.fields.order, idx, -1) },
+                              },
+                            }))
+                          }
+                          className="p-1 rounded text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-25"
+                        >
+                          <ArrowUp className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === config.sources.fields.order.length - 1}
+                          onClick={() =>
+                            onChange((p) => ({
+                              ...p,
+                              sources: {
+                                ...p.sources,
+                                fields: { ...p.sources.fields, order: moveItem(p.sources.fields.order, idx, 1) },
+                              },
+                            }))
+                          }
+                          className="p-1 rounded text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-25"
+                        >
+                          <ArrowDown className="w-3 h-3" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-              <SegmentedRow
-                value={config.sources.fields.timeFormat}
-                onChange={(timeFormat) =>
-                  onChange((p) => ({ ...p, sources: { ...p.sources, fields: { ...p.sources.fields, timeFormat } } }))
-                }
-                options={[
-                  { value: '24h', label: 'Format 24 h' },
-                  { value: '12h', label: 'Format 12 h' },
-                ]}
-              />
-              <SliderRow
-                label="Taille texte événement"
-                value={config.sources.fields.fontSize}
-                min={10}
-                max={15}
-                unit=" px"
-                onChange={(fontSize) =>
-                  onChange((p) => ({ ...p, sources: { ...p.sources, fields: { ...p.sources.fields, fontSize } } }))
-                }
-              />
-            </Section>
+            </AccordionSection>
 
-            <Section title="Tâches & rappels">
+            <AccordionSection title="Tâches & rappels">
               <ToggleRow
-                label="Activer les tâches dans ce widget"
+                label="Activer les tâches"
                 checked={config.sources.tasksEnabled}
                 onChange={(tasksEnabled) => onChange((p) => ({ ...p, sources: { ...p.sources, tasksEnabled } }))}
               />
@@ -1489,7 +1554,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     options={[
                       { value: 'section', label: 'Section' },
                       { value: 'inline', label: 'Intégré' },
-                      { value: 'only', label: 'Tâches seules' },
+                      { value: 'only', label: 'Seules' },
                     ]}
                   />
                   <ToggleRow
@@ -1501,37 +1566,37 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   />
                 </>
               )}
-            </Section>
+            </AccordionSection>
           </>
         )}
 
         {/* TAB 5: PRESETS & EXPORT */}
         {tab === 'presets' && (
           <>
-            <Section title="Styles Liquid Glass prédéfinis">
+            <AccordionSection title="Styles Liquid Glass" defaultOpen>
               <div className="space-y-2">
                 {PRESET_CONFIGS.map((preset) => (
                   <button
                     key={preset.id}
                     type="button"
                     onClick={() => onChange((prev) => preset.apply(prev))}
-                    className="w-full text-left px-3 py-2.5 rounded-lg border border-slate-200 hover:border-slate-400 hover:bg-slate-50 transition-colors"
+                    className="w-full text-left px-3 py-2.5 rounded-xl bg-[#0b0e14] border border-white/[0.08] hover:border-[#7da2d9]/50 hover:bg-white/[0.04] transition-all active:scale-[0.98]"
                   >
-                    <div className="text-xs font-semibold text-slate-900">{preset.label}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">{preset.description}</div>
+                    <div className="text-xs font-semibold text-slate-100">{preset.label}</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">{preset.description}</div>
                   </button>
                 ))}
               </div>
-            </Section>
+            </AccordionSection>
 
-            <Section title="Mes palettes sauvegardées">
+            <AccordionSection title="Mes palettes sauvegardées" defaultOpen>
               <div className="flex items-center gap-2">
                 <input
                   type="text"
                   value={paletteName}
                   onChange={(e) => setPaletteName(e.target.value)}
                   placeholder="Nom de la palette…"
-                  className="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-slate-400"
+                  className="flex-1 min-w-0 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 rounded-xl bg-[#0b0e14] border border-white/[0.08] focus:outline-none focus:border-[#7da2d9]/60"
                 />
                 <button
                   type="button"
@@ -1539,7 +1604,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     onSavePalette(paletteName.trim() || `Palette ${savedPalettes.length + 1}`);
                     setPaletteName('');
                   }}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-medium inline-flex items-center gap-1 hover:bg-slate-800 shrink-0"
+                  className="px-3 py-2 rounded-xl bg-[#7da2d9] text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#93b4e4] transition-all active:scale-95 shrink-0"
                 >
                   <BookmarkPlus className="w-3.5 h-3.5" />
                   Sauver
@@ -1549,33 +1614,33 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 {savedPalettes.map((pal) => (
                   <div
                     key={pal.id}
-                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50"
+                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[#0b0e14] border border-white/[0.07] hover:border-white/20 transition-colors"
                   >
                     <button
                       type="button"
                       onClick={() => onApplyPalette(pal)}
-                      className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                      className="flex items-center gap-2.5 min-w-0 flex-1 text-left active:scale-[0.98] transition-transform"
                     >
                       <div className="flex -space-x-1 shrink-0">
                         <span
-                          className="w-4 h-4 rounded-full border border-white shadow-xs"
+                          className="w-4 h-4 rounded-full border border-[#0b0e14]"
                           style={{ backgroundColor: pal.tintColor }}
                         />
                         <span
-                          className="w-4 h-4 rounded-full border border-white shadow-xs"
+                          className="w-4 h-4 rounded-full border border-[#0b0e14]"
                           style={{ backgroundColor: pal.tintColorEnd }}
                         />
                         <span
-                          className="w-4 h-4 rounded-full border border-white shadow-xs"
+                          className="w-4 h-4 rounded-full border border-[#0b0e14]"
                           style={{ backgroundColor: pal.todayColor }}
                         />
                       </div>
-                      <span className="text-xs font-medium text-slate-800 truncate">{pal.name}</span>
+                      <span className="text-xs font-medium text-slate-100 truncate">{pal.name}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onDeletePalette(pal.id)}
-                      className="p-1 text-slate-400 hover:text-rose-600 rounded"
+                      className="p-1.5 text-slate-500 hover:text-rose-400 rounded-lg hover:bg-rose-500/10 transition-colors active:scale-90"
                       aria-label={`Supprimer ${pal.name}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1583,30 +1648,31 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   </div>
                 ))}
               </div>
-            </Section>
+            </AccordionSection>
 
-            <Section title="Synchronisation avec l’application Android">
-              <p className="text-[11px] leading-relaxed text-slate-500">
-                Exportez ce réglage au format <span className="font-mono text-slate-700">widget_config.json</span> pour
-                l’importer directement dans l’application Android compilée via GitHub Actions.
+            <AccordionSection title="Synchronisation JSON Android" defaultOpen>
+              <p className="text-[11px] leading-relaxed text-slate-400">
+                Exportez ce réglage au format{' '}
+                <span className="font-mono text-slate-200">widget_config.json</span> pour l’appliquer
+                directement dans l’application Android.
               </p>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={onExportJson}
-                  className="py-2 px-3 rounded-lg bg-slate-900 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-slate-800 transition-colors"
+                  className="py-2 px-3 rounded-xl bg-[#7da2d9] text-slate-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#93b4e4] transition-all active:scale-95"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Exporter JSON
+                  Exporter
                 </button>
-                <label className="py-2 px-3 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-slate-50 transition-colors cursor-pointer">
+                <label className="py-2 px-3 rounded-xl border border-white/[0.1] bg-white/[0.05] text-slate-200 text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-white/[0.1] transition-all active:scale-95 cursor-pointer">
                   <Upload className="w-3.5 h-3.5" />
-                  Importer JSON
+                  Importer
                   <input type="file" accept="application/json" onChange={handleImportFile} className="hidden" />
                 </label>
               </div>
-              {importStatus && <p className="text-[11px] font-medium text-slate-700">{importStatus}</p>}
-            </Section>
+              {importStatus && <p className="text-[11px] font-medium text-emerald-400">{importStatus}</p>}
+            </AccordionSection>
           </>
         )}
       </div>

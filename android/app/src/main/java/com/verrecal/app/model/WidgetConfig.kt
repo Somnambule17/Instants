@@ -139,7 +139,7 @@ data class TodayHighlightConfig(
 
 @Serializable
 data class CalendarConfig(
-    val viewMode: String = "combined",
+    val viewMode: String = "month",
     val dates: DateAppearanceConfig = DateAppearanceConfig(),
     val indicators: EventIndicatorsConfig = EventIndicatorsConfig(),
     val weekdays: WeekdayHeaderConfig = WeekdayHeaderConfig(),
@@ -186,6 +186,8 @@ data class EventFieldsConfig(
 @Serializable
 data class SourcesConfig(
     val enabledCalendarIds: List<String> = emptyList(),
+    val syncIntervalMinutes: Int = 30, // 0 = realtime, 15, 30, 60, 360, -1 = manual
+    val syncOnlyOnWifi: Boolean = false,
     val horizonDays: Int = 14,
     val maxEvents: Int = 4,
     val showAllDay: Boolean = true,

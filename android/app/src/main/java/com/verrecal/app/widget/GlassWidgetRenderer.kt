@@ -217,13 +217,9 @@ object GlassWidgetRenderer {
             cursorY += dp(18f)
         }
 
-        // Calendar grid
-        val showEventsList = config.calendar.viewMode == "combined" && (padB - cursorY) > dp(180f)
-        val gridBottom = if (showEventsList) {
-            cursorY + (padB - cursorY) * (config.layout.splitRatio / 100f)
-        } else {
-            padB
-        }
+        // Calendar grid uses full widget height; event details appear only on day tap popup
+        val showEventsList = false
+        val gridBottom = padB
 
         val firstOffset = (viewDate.dayOfWeek.value - 1) // Monday = 0
         val startDate = viewDate.minusDays(firstOffset.toLong())
@@ -245,6 +241,9 @@ object GlassWidgetRenderer {
         val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
         val gridStartX = padL + if (showWeeks && config.calendar.weekNumbers.position == "left") weekColW else 0f
+
+        canvas.save()
+        canvas.clipRect(padL, cursorY, padR, gridBottom)
 
         for (r in 0 until rows) {
             val rowTop = cursorY + r * cellH
@@ -290,7 +289,7 @@ object GlassWidgetRenderer {
                 canvas.drawText(d.dayOfMonth.toString(), cx, rowCenterY + dp(4f), datePaint)
 
                 // Colored event dots beneath date
-                if (dayEvs.isNotEmpty() && config.calendar.indicators.showDots) {
+                if (dayEvs.isNotEmpty() && config.calendar.indicators.showDots && cellH >= dp(26f)) {
                     val dots = dayEvs.take(config.calendar.indicators.maxPerDay)
                     val dotR = dp(config.calendar.indicators.dotSize / 2f)
                     val gap = dp(3f)
@@ -305,6 +304,7 @@ object GlassWidgetRenderer {
                 }
             }
         }
+        canvas.restore()
 
         // Upcoming events list in combined mode
         if (showEventsList) {

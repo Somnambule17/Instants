@@ -389,7 +389,7 @@ export const createDefaultWidgetConfig = (
     reflectionAngle: 130,
   },
   calendar: {
-    viewMode: 'combined',
+    viewMode: 'month',
     dates: {
       shape: 'rounded',
       cornerRadius: 9,
@@ -476,8 +476,8 @@ export const createDefaultWidgetConfig = (
     visibleBlocks: {
       header: true,
       calendar: true,
-      events: true,
-      tasks: true,
+      events: false,
+      tasks: false,
     },
     splitRatio: 58,
     spacing: {
@@ -495,6 +495,8 @@ export const createDefaultWidgetConfig = (
   },
   sources: {
     enabledCalendarIds: ['personal', 'work', 'family', 'holidays-fr', 'school-fr', 'birthdays'],
+    syncIntervalMinutes: 30,
+    syncOnlyOnWifi: false,
     horizonDays: 14,
     maxEvents: 4,
     showAllDay: true,

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Wifi,
   BatteryFull,
@@ -13,6 +13,11 @@ import {
   Compass,
   Music,
   Phone,
+  X,
+  MapPin,
+  Clock,
+  Check,
+  Calendar as CalendarIcon,
 } from 'lucide-react';
 import {
   CalendarEventItem,
@@ -20,7 +25,16 @@ import {
   WallpaperId,
   WidgetConfig,
 } from '../types/widgetConfig';
-import { WALLPAPERS } from '../data/calendarData';
+import {
+  CALENDAR_SOURCES,
+  MONTH_NAMES_FR,
+  WALLPAPERS,
+  WEEKDAY_LABELS_FR,
+  getISOWeekNumber,
+  isFrenchSchoolHoliday,
+  toDateKey,
+} from '../data/calendarData';
+import { formatTimeDisplay, hexToRgba } from '../utils/colorUtils';
 import { LiquidGlassWidget } from './LiquidGlassWidget';
 
 interface AndroidPhoneCanvasProps {
@@ -70,9 +84,69 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
   const [showGridGuides, setShowGridGuides] = useState(false);
   const [showIcons, setShowIcons] = useState(true);
   const [imgError, setImgError] = useState<Record<string, boolean>>({});
+  const [dayDetailDate, setDayDetailDate] = useState<Date | null>(null);
 
   const activeWidget = widgets.find((w) => w.id === activeWidgetId) || widgets[0];
   const wallpaper = WALLPAPERS.find((w) => w.id === wallpaperId) || WALLPAPERS[0];
+
+  useEffect(() => {
+    if (!dayDetailDate) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDayDetailDate(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [dayDetailDate]);
+
+  const sourceMap = useMemo(() => {
+    const map = new Map<string, { color: string; name: string }>();
+    for (const s of CALENDAR_SOURCES) {
+      map.set(s.id, { color: s.color, name: s.name });
+    }
+    return map;
+  }, []);
+
+  const dayDetailKey = dayDetailDate ? toDateKey(dayDetailDate) : null;
+  const dayDetailEvents = useMemo(() => {
+    if (!dayDetailKey) return [];
+    const { sources, calendar } = activeWidget;
+    const keyword = sources.keywordFilter.trim().toLowerCase();
+    return events.filter((ev) => {
+      if (ev.dateKey !== dayDetailKey) return false;
+      if (!sources.enabledCalendarIds.includes(ev.calendarId)) return false;
+      if (!sources.showAllDay && ev.allDay) return false;
+      if (!sources.showDeclined && ev.declined) return false;
+      if (
+        keyword &&
+        !ev.title.toLowerCase().includes(keyword) &&
+        !(ev.location || '').toLowerCase().includes(keyword)
+      ) {
+        return false;
+      }
+      if (ev.specialKind === 'holiday' && !calendar.specialDays.showFrenchHolidays) return false;
+      if (ev.specialKind === 'birthday' && !calendar.specialDays.showBirthdays) return false;
+      if (ev.specialKind === 'leave' && !calendar.specialDays.showLeaves) return false;
+      return true;
+    });
+  }, [dayDetailKey, events, activeWidget]);
+
+  const dayDetailTasks = useMemo(() => {
+    if (!dayDetailKey || !activeWidget.sources.tasksEnabled) return [];
+    return tasks.filter(
+      (t) =>
+        t.dueDateKey === dayDetailKey &&
+        (activeWidget.sources.hideCompletedTasks ? !t.completed : true)
+    );
+  }, [dayDetailKey, tasks, activeWidget.sources.tasksEnabled, activeWidget.sources.hideCompletedTasks]);
+
+  const getDetailEventColor = (ev: CalendarEventItem): string => {
+    const { specialDays } = activeWidget.calendar;
+    if (ev.specialKind === 'holiday') return specialDays.frenchHolidayColor;
+    if (ev.specialKind === 'birthday') return specialDays.birthdayColor;
+    if (ev.specialKind === 'leave') return specialDays.leaveColor;
+    if (ev.specialKind === 'personal') return specialDays.personalDateColor;
+    return sourceMap.get(ev.calendarId)?.color || '#60a5fa';
+  };
 
   const widgetWidth = Math.min(GRID_COLUMNS, Math.max(2, activeWidget.layout.gridCols)) * CELL_WIDTH;
   const widgetHeight = Math.min(GRID_ROWS, Math.max(1, activeWidget.layout.gridRows)) * CELL_HEIGHT;
@@ -108,16 +182,16 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
     <div className="canvas-dot-grid flex-1 flex flex-col items-center justify-between p-4 lg:p-6 overflow-y-auto min-h-0">
       {/* Instance switcher & quick controls bar (lives cleanly inside workspace canvas) */}
       <div className="w-full max-w-2xl flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-1 p-1 bg-white border border-slate-200 rounded-lg shadow-xs overflow-x-auto max-w-full">
+        <div className="flex items-center gap-1 p-1 bg-[#141a23] border border-white/[0.08] rounded-xl overflow-x-auto max-w-full">
           {widgets.map((w) => (
             <button
               key={w.id}
               type="button"
               onClick={() => onSelectWidget(w.id)}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+              className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-all active:scale-95 whitespace-nowrap shrink-0 ${
                 w.id === activeWidgetId
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-[#222c3c] text-white ring-1 ring-white/10'
+                  : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-100'
               }`}
             >
               {w.name}
@@ -127,7 +201,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
             type="button"
             onClick={onCreateWidget}
             title="Nouveau widget"
-            className="w-7 h-7 flex items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors shrink-0"
+            className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white transition-all active:scale-95 shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
           </button>
@@ -138,7 +212,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
             type="button"
             onClick={onDuplicateWidget}
             title="Dupliquer ce widget"
-            className="w-8 h-8 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
+            className="w-8 h-8 flex items-center justify-center rounded-xl bg-[#141a23] border border-white/[0.08] text-slate-400 hover:text-white hover:bg-white/[0.06] transition-all active:scale-95"
           >
             <Copy className="w-3.5 h-3.5" />
           </button>
@@ -147,7 +221,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
               type="button"
               onClick={onDeleteWidget}
               title="Supprimer ce widget"
-              className="w-8 h-8 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+              className="w-8 h-8 flex items-center justify-center rounded-xl bg-[#141a23] border border-white/[0.08] text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-all active:scale-95"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -155,10 +229,10 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
           <button
             type="button"
             onClick={() => setShowGridGuides((s) => !s)}
-            className={`h-8 px-2.5 flex items-center gap-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+            className={`h-8 px-2.5 flex items-center gap-1.5 rounded-xl border text-xs font-medium transition-all active:scale-95 whitespace-nowrap shrink-0 ${
               showGridGuides
-                ? 'bg-slate-900 text-white border-slate-900'
-                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                ? 'bg-[#7da2d9] text-slate-950 border-[#7da2d9]'
+                : 'bg-[#141a23] text-slate-300 border-white/[0.08] hover:bg-white/[0.06]'
             }`}
           >
             <Grid className="w-3.5 h-3.5" />
@@ -167,10 +241,10 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
           <button
             type="button"
             onClick={() => setShowIcons((s) => !s)}
-            className={`h-8 px-2.5 flex items-center rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+            className={`h-8 px-2.5 flex items-center rounded-xl border text-xs font-medium transition-all active:scale-95 whitespace-nowrap shrink-0 ${
               showIcons
-                ? 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                : 'bg-slate-100 text-slate-500 border-slate-200'
+                ? 'bg-[#141a23] text-slate-200 border-white/[0.08] hover:bg-white/[0.06]'
+                : 'bg-[#0b0e14] text-slate-500 border-white/[0.05]'
             }`}
           >
             Icônes
@@ -259,6 +333,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                 selectedDate={selectedDate}
                 onChangeViewDate={onChangeViewDate}
                 onSelectDate={onSelectDate}
+                onOpenDayDetail={(date) => setDayDetailDate(date)}
                 today={today}
               />
 
@@ -320,28 +395,232 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
             )}
             <div className={`w-28 h-1 rounded-full ${wallpaper.isLight ? 'bg-slate-900/40' : 'bg-white/55'}`} />
           </div>
+
+          {/* Centered Liquid Glass Day-Detail Bubble */}
+          {dayDetailDate && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Détail du ${dayDetailDate.getDate()} ${MONTH_NAMES_FR[dayDetailDate.getMonth()]}`}
+              onClick={() => setDayDetailDate(null)}
+              className="absolute inset-0 z-40 flex items-center justify-center p-5 bg-slate-950/35 backdrop-blur-[3px]"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-[300px] max-h-[76%] flex flex-col rounded-3xl overflow-hidden shadow-[0_24px_50px_-12px_rgba(2,6,23,0.6)] border border-white/25"
+                style={{
+                  background: wallpaper.isLight
+                    ? 'linear-gradient(155deg, rgba(255,255,255,0.88) 0%, rgba(241,245,249,0.82) 100%)'
+                    : 'linear-gradient(155deg, rgba(20,30,48,0.88) 0%, rgba(15,23,42,0.84) 100%)',
+                  backdropFilter: 'blur(24px) saturate(140%)',
+                  WebkitBackdropFilter: 'blur(24px) saturate(140%)',
+                }}
+              >
+                <div
+                  className={`px-4 pt-4 pb-3 flex items-start justify-between gap-3 border-b ${
+                    wallpaper.isLight ? 'border-slate-900/10' : 'border-white/12'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div
+                      className={`font-display text-[15px] font-semibold tracking-tight leading-snug ${
+                        wallpaper.isLight ? 'text-slate-900' : 'text-white'
+                      }`}
+                    >
+                      {WEEKDAY_LABELS_FR.full[(dayDetailDate.getDay() + 6) % 7]} {dayDetailDate.getDate()}{' '}
+                      {MONTH_NAMES_FR[dayDetailDate.getMonth()].toLowerCase()} {dayDetailDate.getFullYear()}
+                    </div>
+                    <div
+                      className={`text-[11px] tabular-nums mt-0.5 ${
+                        wallpaper.isLight ? 'text-slate-600' : 'text-slate-300/85'
+                      }`}
+                    >
+                      Semaine {getISOWeekNumber(dayDetailDate)} ·{' '}
+                      {dayDetailEvents.length === 0
+                        ? 'Aucun événement'
+                        : `${dayDetailEvents.length} événement${dayDetailEvents.length > 1 ? 's' : ''}`}
+                      {activeWidget.calendar.specialDays.showSchoolHolidays && isFrenchSchoolHoliday(dayDetailDate)
+                        ? ' · Vacances scolaires'
+                        : ''}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDayDetailDate(null)}
+                    aria-label="Fermer la bulle du jour"
+                    className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors shrink-0 ${
+                      wallpaper.isLight
+                        ? 'bg-slate-900/8 text-slate-700 hover:bg-slate-900/15'
+                        : 'bg-white/12 text-white hover:bg-white/22'
+                    }`}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="p-3.5 overflow-y-auto space-y-2.5 inspector-scroll">
+                  {dayDetailEvents.length === 0 && dayDetailTasks.length === 0 ? (
+                    <div
+                      className={`flex flex-col items-center justify-center text-center py-6 px-3 gap-2 rounded-2xl ${
+                        wallpaper.isLight ? 'bg-slate-900/5 text-slate-500' : 'bg-white/6 text-slate-300/80'
+                      }`}
+                    >
+                      <CalendarIcon className="w-5 h-5 opacity-70" />
+                      <span className="text-xs leading-relaxed">
+                        {activeWidget.sources.fields.emptyMessage}
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      {dayDetailEvents.map((ev) => {
+                        const color = getDetailEventColor(ev);
+                        const sourceName = sourceMap.get(ev.calendarId)?.name || 'Agenda';
+                        const timeLabel = ev.allDay
+                          ? 'Journée entière'
+                          : ev.endTime
+                            ? `${formatTimeDisplay(ev.startTime, activeWidget.sources.fields.timeFormat)} – ${formatTimeDisplay(ev.endTime, activeWidget.sources.fields.timeFormat)}`
+                            : formatTimeDisplay(ev.startTime, activeWidget.sources.fields.timeFormat);
+
+                        return (
+                          <div
+                            key={ev.id}
+                            className="flex items-start gap-2.5 rounded-2xl p-2.5"
+                            style={{
+                              backgroundColor: hexToRgba(color, wallpaper.isLight ? 0.13 : 0.18),
+                            }}
+                          >
+                            <span
+                              className="w-1 self-stretch rounded-full shrink-0 mt-0.5"
+                              style={{ backgroundColor: color, minHeight: 20 }}
+                            />
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex items-center justify-between gap-2 text-[10px] font-medium tabular-nums">
+                                <span style={{ color: wallpaper.isLight ? '#334155' : '#e2e8f0' }}>
+                                  {timeLabel}
+                                </span>
+                                <span className="truncate" style={{ color }}>
+                                  {sourceName}
+                                </span>
+                              </div>
+                              <div
+                                className={`text-[13px] font-semibold leading-snug ${
+                                  wallpaper.isLight ? 'text-slate-900' : 'text-white'
+                                }`}
+                              >
+                                {ev.title}
+                              </div>
+                              {(ev.durationLabel || ev.location) && (
+                                <div
+                                  className={`flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] ${
+                                    wallpaper.isLight ? 'text-slate-600' : 'text-slate-300'
+                                  }`}
+                                >
+                                  {ev.durationLabel && (
+                                    <span className="inline-flex items-center gap-1 tabular-nums">
+                                      <Clock className="w-3 h-3 shrink-0" />
+                                      {ev.durationLabel}
+                                    </span>
+                                  )}
+                                  {ev.location && (
+                                    <span className="inline-flex items-center gap-1 min-w-0">
+                                      <MapPin className="w-3 h-3 shrink-0" />
+                                      <span className="truncate">{ev.location}</span>
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                              {ev.description && (
+                                <p
+                                  className={`text-[11px] leading-relaxed ${
+                                    wallpaper.isLight ? 'text-slate-600' : 'text-slate-300/90'
+                                  }`}
+                                >
+                                  {ev.description}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      {dayDetailTasks.length > 0 && (
+                        <div
+                          className={`pt-2 space-y-1.5 border-t ${
+                            wallpaper.isLight ? 'border-slate-900/10' : 'border-white/12'
+                          }`}
+                        >
+                          <div
+                            className={`text-[10px] font-semibold ${
+                              wallpaper.isLight ? 'text-slate-500' : 'text-slate-300/75'
+                            }`}
+                          >
+                            Tâches du jour
+                          </div>
+                          {dayDetailTasks.map((task) => (
+                            <button
+                              key={task.id}
+                              type="button"
+                              onClick={() => onToggleTask(task.id)}
+                              className={`w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
+                                wallpaper.isLight ? 'hover:bg-slate-900/6' : 'hover:bg-white/10'
+                              }`}
+                            >
+                              <span
+                                className="w-4 h-4 rounded-md flex items-center justify-center shrink-0 transition-colors"
+                                style={{
+                                  border: `1.5px solid ${
+                                    task.completed
+                                      ? '#34d399'
+                                      : task.overdue
+                                        ? activeWidget.sources.overdueColor
+                                        : wallpaper.isLight
+                                          ? 'rgba(15,23,42,0.4)'
+                                          : 'rgba(255,255,255,0.45)'
+                                  }`,
+                                  backgroundColor: task.completed ? '#34d399' : 'transparent',
+                                }}
+                              >
+                                {task.completed && <Check className="w-3 h-3 text-slate-950 stroke-[3]" />}
+                              </span>
+                              <span
+                                className={`text-xs flex-1 ${task.completed ? 'line-through opacity-60' : ''} ${
+                                  wallpaper.isLight ? 'text-slate-800' : 'text-slate-100'
+                                }`}
+                              >
+                                {task.title}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
       {/* Wallpaper selector & current dimensions */}
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-600">
-        <div className="flex items-center gap-1 p-1 bg-white border border-slate-200 rounded-lg">
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-400">
+        <div className="flex items-center gap-1 p-1 bg-[#141a23] border border-white/[0.08] rounded-xl">
           {WALLPAPERS.map((wp) => (
             <button
               key={wp.id}
               type="button"
               onClick={() => onChangeWallpaper(wp.id)}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all active:scale-95 whitespace-nowrap shrink-0 ${
                 wp.id === wallpaperId
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-[#222c3c] text-white ring-1 ring-white/10'
+                  : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-100'
               }`}
             >
               {wp.label}
             </button>
           ))}
         </div>
-        <span className="text-slate-500 tabular-nums whitespace-nowrap">
+        <span className="text-slate-400 tabular-nums whitespace-nowrap">
           Format grille {activeWidget.layout.gridCols} × {activeWidget.layout.gridRows} · {Math.round(widgetWidth)} × {Math.round(widgetHeight)} dp
         </span>
       </div>

@@ -41,6 +41,7 @@ interface LiquidGlassWidgetProps {
   selectedDate: Date;
   onChangeViewDate: (next: Date) => void;
   onSelectDate: (next: Date) => void;
+  onOpenDayDetail?: (date: Date) => void;
   today: Date;
 }
 
@@ -53,6 +54,7 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
   selectedDate,
   onChangeViewDate,
   onSelectDate,
+  onOpenDayDetail,
   today,
 }) => {
   const { glass, calendar, layout, sources } = config;
@@ -386,10 +388,15 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
       <button
         key={key}
         type="button"
-        onClick={() => onSelectDate(date)}
+        onClick={() => {
+          onSelectDate(date);
+          onOpenDayDetail?.(date);
+        }}
         className="relative flex flex-col items-center justify-center transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
         style={{
-          height: cellHeight,
+          height: isWeekStrip ? cellHeight : '100%',
+          maxHeight: cellHeight,
+          minHeight: 0,
           borderRadius: shapeRadius,
           backgroundColor: bgColor,
           color: textColor,
@@ -672,10 +679,10 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
     return (
       <div
         key="calendar"
-        className="flex flex-col min-h-0"
+        className="flex flex-col min-h-0 overflow-hidden"
         style={{
           gap: Math.max(1, calendar.dates.gap),
-          flex: calendar.viewMode === 'combined' ? `${layout.splitRatio} 1 0%` : '1 1 auto',
+          flex: '1 1 0%',
         }}
       >
         {calendar.weekdays.visible && (
@@ -714,7 +721,7 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
           </div>
         )}
 
-        <div className="flex flex-col min-h-0" style={{ gap: calendar.dates.gap }}>
+        <div className="flex-1 flex flex-col min-h-0 overflow-hidden" style={{ gap: calendar.dates.gap }}>
           {rowsToRender.map((week, rowIdx) => {
             const isoWeek = getISOWeekNumber(week[0]);
             const weekCell = showWeekCol ? (
@@ -737,7 +744,7 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
             return (
               <div
                 key={rowIdx}
-                className="grid items-stretch"
+                className="grid items-stretch flex-1 min-h-0"
                 style={{ gridTemplateColumns, columnGap: calendar.dates.gap }}
               >
                 {showWeekCol && calendar.weekNumbers.position === 'left' && weekCell}
@@ -754,33 +761,8 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
   };
 
   const renderEventsBlock = () => {
-    if (isCompactHeight && calendar.viewMode === 'month') return null;
-    return (
-      <div
-        key="events"
-        className="flex flex-col gap-1.5 min-h-0 overflow-hidden"
-        style={{
-          flex: calendar.viewMode === 'combined' ? `${100 - layout.splitRatio} 1 0%` : '0 1 auto',
-        }}
-      >
-        {upcomingEvents.length === 0 ? (
-          <div
-            className="flex items-center gap-2 px-2 py-2 rounded-lg text-[11px]"
-            style={{
-              color: sources.fields.secondaryColor,
-              backgroundColor: hexToRgba(calendar.colors.headerColor, 0.05),
-            }}
-          >
-            <CalendarIcon className="w-3.5 h-3.5 shrink-0 opacity-70" />
-            <span>{sources.fields.emptyMessage}</span>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-1 overflow-hidden">
-            {upcomingEvents.map((ev) => renderEventFields(ev))}
-          </div>
-        )}
-      </div>
-    );
+    // Event details are displayed strictly in the centered popup bubble when tapping a day.
+    return null;
   };
 
   const renderTasksBlock = () => {

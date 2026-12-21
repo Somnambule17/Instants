@@ -1,5 +1,6 @@
 package com.verrecal.app.widget
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -7,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.widget.RemoteViews
 import com.verrecal.app.R
 import com.verrecal.app.data.ConfigStore
@@ -17,6 +19,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
         const val ACTION_PREV_MONTH = "com.verrecal.app.ACTION_PREV_MONTH"
         const val ACTION_NEXT_MONTH = "com.verrecal.app.ACTION_NEXT_MONTH"
         const val ACTION_TODAY = "com.verrecal.app.ACTION_TODAY"
+        const val ACTION_SYNC_TICK = "com.verrecal.app.ACTION_SYNC_TICK"
 
         fun updateAllWidgets(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
@@ -25,6 +28,33 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             )
             for (id in ids) {
                 updateWidget(context, manager, id)
+            }
+            schedulePeriodicSync(context)
+        }
+
+        fun schedulePeriodicSync(context: Context) {
+            val config = ConfigStore.loadConfig(context)
+            val intervalMin = config.sources.syncIntervalMinutes
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val intent = Intent(context, CalendarWidgetProvider::class.java).apply {
+                action = ACTION_SYNC_TICK
+            }
+            val pending = PendingIntent.getBroadcast(
+                context,
+                9901,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            alarmManager.cancel(pending)
+
+            if (intervalMin > 0) {
+                val intervalMs = intervalMin * 60_000L
+                alarmManager.setInexactRepeating(
+                    AlarmManager.ELAPSED_REALTIME,
+                    SystemClock.elapsedRealtime() + intervalMs,
+                    intervalMs,
+                    pending
+                )
             }
         }
 
@@ -73,6 +103,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
         for (id in appWidgetIds) {
             updateWidget(context, manager, id)
         }
+        schedulePeriodicSync(context)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -87,16 +118,20 @@ class CalendarWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
+        if (intent.action == ACTION_SYNC_TICK || intent.action == Intent.ACTION_PROVIDER_CHANGED) {
+            val config = ConfigStore.loadConfig(context)
+            if (intent.action == Intent.ACTION_PROVIDER_CHANGED && config.sources.syncIntervalMinutes == -1) {
+                return
+            }
+            updateAllWidgets(context)
+            return
+        }
+
         val widgetId = intent.getIntExtra(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
         )
-        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
-            if (intent.action == Intent.ACTION_PROVIDER_CHANGED) {
-                updateAllWidgets(context)
-            }
-            return
-        }
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
 
         when (intent.action) {
             ACTION_PREV_MONTH -> {
