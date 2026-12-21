@@ -14,7 +14,7 @@ permissions:
 jobs:
   build-apk:
     name: Compiler l'APK VerreCal (Debug)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Récupérer le dépôt
@@ -26,13 +26,65 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configurer Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Installer API Android 35 et build-tools
+      - name: Configurer Android SDK (API 35)
+        shell: bash
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          set -euo pipefail
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_DIR" ] || [ ! -w "$SDK_DIR" ]; then
+            if [ -d "/usr/local/lib/android/sdk" ] && [ -d "/usr/local/lib/android/sdk/platforms/android-35" ]; then
+              SDK_DIR="/usr/local/lib/android/sdk"
+            else
+              SDK_DIR="$HOME/android-sdk"
+              mkdir -p "$SDK_DIR"
+            fi
+          fi
+
+          echo "SDK_DIR=$SDK_DIR"
+          java -version
+          ls -la "$SDK_DIR/platforms" 2>/dev/null || true
+          ls -la "$SDK_DIR/build-tools" 2>/dev/null || true
+
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "sdk.dir=$SDK_DIR" > android/local.properties
+
+          if [ -d "$SDK_DIR/platforms/android-35" ] && [ -d "$SDK_DIR/build-tools/35.0.0" ]; then
+            echo "Android API 35 et build-tools 35.0.0 déjà installés."
+            exit 0
+          fi
+
+          SDKMANAGER=""
+          if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          else
+            FOUND="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+            if [ -n "$FOUND" ]; then
+              SDKMANAGER="$FOUND"
+            fi
+          fi
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Téléchargement des Android Command-Line Tools..."
+            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdline-tools.zip
+            mkdir -p "$SDK_DIR/cmdline-tools/latest"
+            unzip -q -o /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-extracted
+            cp -rf /tmp/cmdline-tools-extracted/cmdline-tools/* "$SDK_DIR/cmdline-tools/latest/"
+            chmod +x "$SDK_DIR/cmdline-tools/latest/bin/"*
+            SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          fi
+
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$SDK_DIR/platform-tools" >> "$GITHUB_PATH"
+
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
+          set -o pipefail
+
+          "$SDKMANAGER" --sdk_root="$SDK_DIR" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Configurer Gradle 8.10.2
         uses: gradle/actions/setup-gradle@v4
