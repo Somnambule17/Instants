@@ -42,7 +42,9 @@ data class GlassConfig(
     val reflectionIntensity: Float = 42f,
     val reflectionAngle: Float = 130f,
     val bgImagePath: String? = null,
-    val bgImageOpacity: Float = 65f
+    val bgImageOpacity: Float = 65f,
+    val bgAutoContrast: Boolean = true,
+    val bgImageLuminance: Float = -1f
 )
 
 @Serializable

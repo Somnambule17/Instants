@@ -56,6 +56,8 @@ export interface GlassConfig {
   reflectionAngle: number; // 0-360 deg
   bgImage?: string; // Cropped data URL
   bgImageOpacity?: number; // 0-100
+  bgAutoContrast?: boolean;
+  bgImageLuminance?: number; // 0-1 average perceived brightness
 }
 
 export interface DateAppearanceConfig {
@@ -248,8 +250,11 @@ export interface CalendarSourceDef {
   kind: 'system' | 'ics' | 'holiday' | 'school';
 }
 
+export type EventRecurrence = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
+
 export interface CalendarEventItem {
   id: string;
+  baseId?: string;
   calendarId: string;
   title: string;
   dateKey: string; // YYYY-MM-DD
@@ -261,6 +266,7 @@ export interface CalendarEventItem {
   allDay?: boolean;
   declined?: boolean;
   customColor?: string;
+  recurrence?: EventRecurrence;
   specialKind?: 'holiday' | 'birthday' | 'school' | 'personal' | 'leave';
 }
 

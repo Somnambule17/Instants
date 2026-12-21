@@ -19,6 +19,7 @@ import {
   MONTH_NAMES_FR,
   WEEKDAY_LABELS_FR,
   addDays,
+  expandEventsForRange,
   getISOWeekNumber,
   isFrenchSchoolHoliday,
   toDateKey,
@@ -74,9 +75,15 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
     return map;
   }, []);
 
+  const expandedEvents = useMemo(() => {
+    const rangeStart = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1);
+    const rangeEnd = new Date(viewDate.getFullYear(), viewDate.getMonth() + 2, 15);
+    return expandEventsForRange(events, rangeStart, rangeEnd);
+  }, [events, viewDate]);
+
   const filteredEvents = useMemo(() => {
     const keyword = sources.keywordFilter.trim().toLowerCase();
-    return events.filter((ev) => {
+    return expandedEvents.filter((ev) => {
       if (!sources.enabledCalendarIds.includes(ev.calendarId)) return false;
       if (!sources.showAllDay && ev.allDay) return false;
       if (!sources.showDeclined && ev.declined) return false;
@@ -92,7 +99,7 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
       if (ev.specialKind === 'leave' && !calendar.specialDays.showLeaves) return false;
       return true;
     });
-  }, [events, sources, calendar.specialDays]);
+  }, [expandedEvents, sources, calendar.specialDays]);
 
   const eventsByDate = useMemo(() => {
     const map = new Map<string, CalendarEventItem[]>();
@@ -879,15 +886,52 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
         >
           {/* Optional custom cropped background photo */}
           {glass.bgImage && (
-            <img
-              src={glass.bgImage}
-              alt=""
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 w-full h-full object-cover"
-              style={{
-                opacity: (glass.bgImageOpacity ?? 65) / 100,
-              }}
-            />
+            <>
+              <img
+                src={glass.bgImage}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover"
+                style={{
+                  opacity: (glass.bgImageOpacity ?? 65) / 100,
+                }}
+              />
+              {(glass.bgAutoContrast ?? true) && (() => {
+                const imgOp = (glass.bgImageOpacity ?? 65) / 100;
+                const lum = typeof glass.bgImageLuminance === 'number' ? glass.bgImageLuminance : 0.5;
+                const hex = (calendar.dates.textColor || '#f8fafc').replace('#', '');
+                const fullHex = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex;
+                const r = parseInt(fullHex.slice(0, 2), 16) || 248;
+                const g = parseInt(fullHex.slice(2, 4), 16) || 250;
+                const b = parseInt(fullHex.slice(4, 6), 16) || 252;
+                const textLum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+                const expectsLightText = textLum > 0.5;
+
+                if (expectsLightText && lum > 0.42) {
+                  const strength = Math.min(1, Math.max(0, (lum - 0.42) / 0.58));
+                  const veil = (0.18 + strength * 0.42) * imgOp;
+                  return (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0"
+                      style={{ backgroundColor: `rgba(6, 10, 18, ${veil.toFixed(3)})` }}
+                    />
+                  );
+                }
+                if (!expectsLightText && lum < 0.58) {
+                  const strength = Math.min(1, Math.max(0, (0.58 - lum) / 0.58));
+                  const veil = (0.2 + strength * 0.44) * imgOp;
+                  return (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0"
+                      style={{ backgroundColor: `rgba(255, 255, 255, ${veil.toFixed(3)})` }}
+                    />
+                  );
+                }
+                return null;
+              })()}
+            </>
           )}
 
           {/* Specular Liquid Glass reflection sheen */}

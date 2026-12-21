@@ -21,6 +21,7 @@ const STORAGE_WIDGETS_KEY = 'verrecal_widgets_v3';
 const STORAGE_PALETTES_KEY = 'verrecal_palettes_v1';
 const STORAGE_WALLPAPER_KEY = 'verrecal_wallpaper_v1';
 const STORAGE_EVENTS_KEY = 'verrecal_custom_events_v1';
+const STORAGE_DELETED_EVENTS_KEY = 'verrecal_deleted_events_v1';
 
 export default function App() {
   const today = useMemo(() => new Date(), []);
@@ -36,10 +37,22 @@ export default function App() {
     }
     return [];
   });
-  const events = useMemo(
-    () => [...buildSampleEvents(today), ...customEvents],
-    [today, customEvents]
-  );
+  const [deletedEventIds, setDeletedEventIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_DELETED_EVENTS_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // Fallback to empty list
+    }
+    return [];
+  });
+  const events = useMemo(() => {
+    const deletedSet = new Set(deletedEventIds);
+    return [...buildSampleEvents(today), ...customEvents].filter((ev) => !deletedSet.has(ev.id));
+  }, [today, customEvents, deletedEventIds]);
 
   const [widgets, setWidgets] = useState<WidgetConfig[]>(() => {
     try {
@@ -111,6 +124,14 @@ export default function App() {
     }
   }, [customEvents]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_DELETED_EVENTS_KEY, JSON.stringify(deletedEventIds));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [deletedEventIds]);
+
   const activeWidget = widgets.find((w) => w.id === activeWidgetId) || widgets[0];
   const activeWallpaper = WALLPAPERS.find((w) => w.id === wallpaperId) || WALLPAPERS[0];
 
@@ -160,6 +181,36 @@ export default function App() {
       const target = new Date(y, m - 1, d);
       setSelectedDate(target);
       setViewDate(new Date(y, m - 1, 1));
+    }
+  };
+
+  const handleUpdateEvent = (updatedEvent: CalendarEventItem) => {
+    const targetId = updatedEvent.baseId || updatedEvent.id;
+    const clean: CalendarEventItem = { ...updatedEvent, id: targetId, baseId: undefined };
+    setCustomEvents((prev) => {
+      const exists = prev.some((item) => item.id === targetId);
+      if (exists) {
+        return prev.map((item) => (item.id === targetId ? clean : item));
+      }
+      // Overriding a built-in sample event
+      return [...prev, { ...clean, id: `custom-${Date.now()}` }];
+    });
+    if (!customEvents.some((item) => item.id === targetId)) {
+      setDeletedEventIds((prev) => (prev.includes(targetId) ? prev : [...prev, targetId]));
+    }
+    const [y, m, d] = clean.dateKey.split('-').map(Number);
+    if (y && m && d) {
+      const target = new Date(y, m - 1, d);
+      setSelectedDate(target);
+      setViewDate(new Date(y, m - 1, 1));
+    }
+  };
+
+  const handleDeleteEvent = (eventId: string) => {
+    if (customEvents.some((item) => item.id === eventId)) {
+      setCustomEvents((prev) => prev.filter((item) => item.id !== eventId));
+    } else {
+      setDeletedEventIds((prev) => (prev.includes(eventId) ? prev : [...prev, eventId]));
     }
   };
 
@@ -299,6 +350,8 @@ export default function App() {
           tasks={tasks}
           onToggleTask={handleToggleTask}
           onCreateEvent={handleCreateEvent}
+          onUpdateEvent={handleUpdateEvent}
+          onDeleteEvent={handleDeleteEvent}
           viewDate={viewDate}
           selectedDate={selectedDate}
           onChangeViewDate={setViewDate}

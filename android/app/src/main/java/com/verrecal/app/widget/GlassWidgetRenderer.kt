@@ -39,6 +39,29 @@ object GlassWidgetRenderer {
         return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
     }
 
+    private fun computeColorLuminance(color: Int): Float {
+        return (0.299f * Color.red(color) + 0.587f * Color.green(color) + 0.114f * Color.blue(color)) / 255f
+    }
+
+    private fun sampleBitmapLuminance(bitmap: Bitmap): Float {
+        val steps = 12
+        val sx = max(1, bitmap.width / steps)
+        val sy = max(1, bitmap.height / steps)
+        var sum = 0f
+        var count = 0
+        var y = sy / 2
+        while (y < bitmap.height) {
+            var x = sx / 2
+            while (x < bitmap.width) {
+                sum += computeColorLuminance(bitmap.getPixel(x, y))
+                count++
+                x += sx
+            }
+            y += sy
+        }
+        return if (count > 0) sum / count else 0.5f
+    }
+
     fun render(
         context: Context,
         config: WidgetConfig,
@@ -88,10 +111,37 @@ object GlassWidgetRenderer {
                         cardRect.centerX() + drawW / 2f,
                         cardRect.centerY() + drawH / 2f
                     )
+                    val imgOpacity01 = config.glass.bgImageOpacity.coerceIn(0f, 100f) / 100f
                     val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                        alpha = ((config.glass.bgImageOpacity.coerceIn(0f, 100f) / 100f) * 255).toInt()
+                        alpha = (imgOpacity01 * 255).toInt()
                     }
                     canvas.drawBitmap(bgBitmap, null, dest, imgPaint)
+
+                    // Adaptive auto-contrast scrim based on photo luminance vs theme text brightness
+                    if (config.glass.bgAutoContrast) {
+                        val lum = if (config.glass.bgImageLuminance in 0f..1f) {
+                            config.glass.bgImageLuminance
+                        } else {
+                            sampleBitmapLuminance(bgBitmap)
+                        }
+                        val textLum = computeColorLuminance(
+                            parseHexColor(config.calendar.dates.textColor, Color.WHITE)
+                        )
+                        val expectsLightText = textLum > 0.5f
+                        val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+                        if (expectsLightText && lum > 0.42f) {
+                            val strength = ((lum - 0.42f) / 0.58f).coerceIn(0f, 1f)
+                            val veilAlpha = (0.18f + strength * 0.42f) * imgOpacity01
+                            scrimPaint.color = withAlpha(Color.parseColor("#060a12"), veilAlpha)
+                            canvas.drawRoundRect(cardRect, corner, corner, scrimPaint)
+                        } else if (!expectsLightText && lum < 0.58f) {
+                            val strength = ((0.58f - lum) / 0.58f).coerceIn(0f, 1f)
+                            val veilAlpha = (0.20f + strength * 0.44f) * imgOpacity01
+                            scrimPaint.color = withAlpha(Color.WHITE, veilAlpha)
+                            canvas.drawRoundRect(cardRect, corner, corner, scrimPaint)
+                        }
+                    }
+
                     canvas.restore()
                     bgBitmap.recycle()
                 }

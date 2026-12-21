@@ -490,6 +490,43 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         {tab === 'glass' && (
           <>
             <AccordionSection
+              title="Thèmes rapides"
+              subtitle="4 ambiances prêtes en un clic"
+              defaultOpen
+            >
+              <div className="grid grid-cols-2 gap-2">
+                {PRESET_CONFIGS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => onChange((prev) => preset.apply(prev))}
+                    className="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#0b0e14] border border-white/[0.08] hover:border-[#7da2d9]/55 hover:bg-white/[0.04] transition-all active:scale-[0.97] text-left"
+                  >
+                    <span
+                      className="w-7 h-7 rounded-lg shrink-0 border border-white/15 flex items-center justify-center shadow-inner"
+                      style={{
+                        background: `linear-gradient(135deg, ${preset.swatchA} 0%, ${preset.swatchB} 100%)`,
+                      }}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full ring-1 ring-white/40"
+                        style={{ backgroundColor: preset.accent }}
+                      />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-semibold text-slate-100 truncate">
+                        {preset.label}
+                      </div>
+                      <div className="text-[9.5px] text-slate-400 truncate">
+                        {preset.description}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </AccordionSection>
+
+            <AccordionSection
               title="Photo d’arrière-plan"
               subtitle={config.glass.bgImage ? 'Photo personnalisée active' : 'Aucune photo définie'}
               defaultOpen
@@ -512,6 +549,20 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     unit=" %"
                     onChange={(bgImageOpacity) =>
                       onChange((p) => ({ ...p, glass: { ...p.glass, bgImageOpacity } }))
+                    }
+                  />
+                  <ToggleRow
+                    label="Contraste automatique"
+                    description={
+                      typeof config.glass.bgImageLuminance === 'number'
+                        ? config.glass.bgImageLuminance > 0.5
+                          ? 'Photo claire · voile sombre adaptatif'
+                          : 'Photo sombre · lisibilité optimale'
+                        : 'Ajuste le voile derrière les chiffres'
+                    }
+                    checked={config.glass.bgAutoContrast ?? true}
+                    onChange={(bgAutoContrast) =>
+                      onChange((p) => ({ ...p, glass: { ...p.glass, bgAutoContrast } }))
                     }
                   />
                   <div className="grid grid-cols-2 gap-2">
@@ -1728,17 +1779,30 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         {/* TAB 5: PRESETS & EXPORT */}
         {tab === 'presets' && (
           <>
-            <AccordionSection title="Styles Liquid Glass" defaultOpen>
+            <AccordionSection title="Thèmes prêts à l’emploi" defaultOpen>
               <div className="space-y-2">
                 {PRESET_CONFIGS.map((preset) => (
                   <button
                     key={preset.id}
                     type="button"
                     onClick={() => onChange((prev) => preset.apply(prev))}
-                    className="w-full text-left px-3 py-2.5 rounded-xl bg-[#0b0e14] border border-white/[0.08] hover:border-[#7da2d9]/50 hover:bg-white/[0.04] transition-all active:scale-[0.98]"
+                    className="w-full flex items-center gap-3 text-left px-3 py-2.5 rounded-xl bg-[#0b0e14] border border-white/[0.08] hover:border-[#7da2d9]/50 hover:bg-white/[0.04] transition-all active:scale-[0.98]"
                   >
-                    <div className="text-xs font-semibold text-slate-100">{preset.label}</div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">{preset.description}</div>
+                    <span
+                      className="w-8 h-8 rounded-xl shrink-0 border border-white/15 flex items-center justify-center shadow-inner"
+                      style={{
+                        background: `linear-gradient(135deg, ${preset.swatchA} 0%, ${preset.swatchB} 100%)`,
+                      }}
+                    >
+                      <span
+                        className="w-3 h-3 rounded-full ring-1 ring-white/40"
+                        style={{ backgroundColor: preset.accent }}
+                      />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-slate-100">{preset.label}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">{preset.description}</div>
+                    </div>
                   </button>
                 ))}
               </div>
@@ -1840,10 +1904,15 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         aspectHeight={Math.max(1, config.layout.gridRows) * 92}
         cornerRadius={config.glass.cornerRadius}
         onClose={() => setCropModalOpen(false)}
-        onSave={(dataUrl, opacity) =>
+        onSave={(dataUrl, opacity, luminance) =>
           onChange((p) => ({
             ...p,
-            glass: { ...p.glass, bgImage: dataUrl, bgImageOpacity: opacity },
+            glass: {
+              ...p.glass,
+              bgImage: dataUrl,
+              bgImageOpacity: opacity,
+              bgImageLuminance: luminance,
+            },
           }))
         }
         onRemove={() =>

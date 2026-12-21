@@ -15,6 +15,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.verrecal.app.MainActivity
 import com.verrecal.app.data.CalendarRepository
+import com.verrecal.app.data.ConfigStore
 import com.verrecal.app.model.WidgetConfig
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -24,6 +25,16 @@ import java.time.ZoneId
 class EventNotificationReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
+            intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
+        ) {
+            val config = ConfigStore.loadConfig(context)
+            NotificationScheduler.scheduleUpcoming(context, config)
+            CalendarWidgetProvider.schedulePeriodicSync(context)
+            CalendarWidgetProvider.updateAllWidgets(context)
+            return
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
                 context,

@@ -74,8 +74,14 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import com.verrecal.app.data.CalendarRepository
 import com.verrecal.app.data.ConfigStore
+import com.verrecal.app.model.WidgetConfig
 import com.verrecal.app.widget.CalendarWidgetProvider
 import com.verrecal.app.widget.GlassWidgetRenderer
 import com.verrecal.app.widget.NotificationScheduler
@@ -116,6 +122,230 @@ private val NOTIFICATION_OFFSETS = listOf(
 )
 
 private val ALL_DAY_NOTIFY_HOURS = listOf(8, 9, 10, 18)
+
+private data class QuickTheme(
+    val id: String,
+    val label: String,
+    val swatchA: Color,
+    val swatchB: Color,
+    val accent: Color,
+    val apply: (WidgetConfig) -> WidgetConfig
+)
+
+private val QUICK_THEMES = listOf(
+    QuickTheme(
+        id = "frosted",
+        label = "Verre givré",
+        swatchA = Color(0xFFFFFFFF),
+        swatchB = Color(0xFFDCE8F8),
+        accent = Color(0xFF1E3A5F),
+        apply = { base ->
+            base.copy(
+                glass = base.glass.copy(
+                    opacity = 58f,
+                    blurPreset = "max",
+                    blurRadius = 30f,
+                    style = "light",
+                    colorMode = "gradient",
+                    tintColor = "#ffffff",
+                    tintColorEnd = "#e6eef8",
+                    tintIntensity = 45f,
+                    borderEnabled = true,
+                    borderColor = "#ffffff",
+                    iridescent = false,
+                    shadowEnabled = true,
+                    shadowIntensity = 20f,
+                    shadowColor = "#334155",
+                    reflectionEnabled = true,
+                    reflectionIntensity = 52f
+                ),
+                calendar = base.calendar.copy(
+                    colors = base.calendar.colors.copy(
+                        headerColor = "#0f172a",
+                        subtitleColor = "#c7334155",
+                        outOfMonthColor = "#61475569"
+                    ),
+                    weekdays = base.calendar.weekdays.copy(color = "#ad1e293b"),
+                    dates = base.calendar.dates.copy(
+                        textColor = "#0f172a",
+                        weekendTextColor = "#475569",
+                        weekendBgColor = "#0a0f172a",
+                        eventDayBgColor = "#1f3b5b8c"
+                    ),
+                    today = base.calendar.today.copy(
+                        bgColor = "#1e3a5f",
+                        textColor = "#ffffff",
+                        glowIntensity = 25f
+                    )
+                ),
+                sources = base.sources.copy(
+                    fields = base.sources.fields.copy(
+                        textColor = "#0f172a",
+                        secondaryColor = "#b8334155"
+                    )
+                )
+            )
+        }
+    ),
+    QuickTheme(
+        id = "obsidian",
+        label = "Obsidienne",
+        swatchA = Color(0xFF0B0F17),
+        swatchB = Color(0xFF1A2232),
+        accent = Color(0xFFE2A384),
+        apply = { base ->
+            base.copy(
+                glass = base.glass.copy(
+                    opacity = 72f,
+                    blurPreset = "strong",
+                    blurRadius = 24f,
+                    style = "dark",
+                    colorMode = "gradient",
+                    tintColor = "#0b0f17",
+                    tintColorEnd = "#1a2232",
+                    tintIntensity = 72f,
+                    borderEnabled = true,
+                    borderColor = "#38ffffff",
+                    iridescent = false,
+                    shadowEnabled = true,
+                    shadowIntensity = 52f,
+                    shadowColor = "#020617",
+                    reflectionEnabled = true,
+                    reflectionIntensity = 24f
+                ),
+                calendar = base.calendar.copy(
+                    colors = base.calendar.colors.copy(
+                        headerColor = "#f8fafc",
+                        subtitleColor = "#bfcbd5e1",
+                        outOfMonthColor = "#5794a3b8"
+                    ),
+                    weekdays = base.calendar.weekdays.copy(color = "#a6cbd5e1"),
+                    dates = base.calendar.dates.copy(
+                        textColor = "#f8fafc",
+                        weekendTextColor = "#94a3b8",
+                        weekendBgColor = "#0affffff",
+                        eventDayBgColor = "#29e2a384"
+                    ),
+                    today = base.calendar.today.copy(
+                        bgColor = "#e2a384",
+                        textColor = "#0f172a",
+                        glowIntensity = 48f
+                    )
+                ),
+                sources = base.sources.copy(
+                    fields = base.sources.fields.copy(
+                        textColor = "#f8fafc",
+                        secondaryColor = "#adcbd5e1"
+                    )
+                )
+            )
+        }
+    ),
+    QuickTheme(
+        id = "minimal",
+        label = "Minimaliste",
+        swatchA = Color(0xFF1E293B),
+        swatchB = Color(0xFF334155),
+        accent = Color(0xFFF8FAFC),
+        apply = { base ->
+            base.copy(
+                glass = base.glass.copy(
+                    opacity = 10f,
+                    blurPreset = "light",
+                    blurRadius = 6f,
+                    style = "tinted",
+                    colorMode = "solid",
+                    tintColor = "#ffffff",
+                    tintIntensity = 18f,
+                    borderEnabled = true,
+                    borderColor = "#6bffffff",
+                    borderWidth = 1f,
+                    iridescent = false,
+                    shadowEnabled = false,
+                    reflectionEnabled = true,
+                    reflectionIntensity = 20f
+                ),
+                calendar = base.calendar.copy(
+                    colors = base.calendar.colors.copy(
+                        headerColor = "#ffffff",
+                        subtitleColor = "#c7e2e8f0",
+                        outOfMonthColor = "#57cbd5e1"
+                    ),
+                    weekdays = base.calendar.weekdays.copy(color = "#b8f1f5f9"),
+                    dates = base.calendar.dates.copy(
+                        shape = "circle",
+                        textColor = "#f8fafc",
+                        weekendTextColor = "#cbd5e1",
+                        weekendBgColor = "#00000000",
+                        eventDayBgColor = "#1affffff"
+                    ),
+                    today = base.calendar.today.copy(
+                        bgColor = "#ffffff",
+                        textColor = "#0f172a",
+                        glowEnabled = false
+                    )
+                )
+            )
+        }
+    ),
+    QuickTheme(
+        id = "pastel",
+        label = "Pastel",
+        swatchA = Color(0xFFF5D0FE),
+        swatchB = Color(0xFFBAE6FD),
+        accent = Color(0xFFF472B6),
+        apply = { base ->
+            base.copy(
+                glass = base.glass.copy(
+                    opacity = 44f,
+                    blurPreset = "strong",
+                    blurRadius = 22f,
+                    style = "tinted",
+                    colorMode = "gradient",
+                    tintColor = "#f5d0fe",
+                    tintColorEnd = "#bae6fd",
+                    gradientAngle = 135f,
+                    tintIntensity = 52f,
+                    borderEnabled = true,
+                    borderColor = "#a8ffffff",
+                    iridescent = true,
+                    iridescentIntensity = 55f,
+                    shadowEnabled = true,
+                    shadowIntensity = 26f,
+                    shadowColor = "#312e81",
+                    reflectionEnabled = true,
+                    reflectionIntensity = 48f
+                ),
+                calendar = base.calendar.copy(
+                    colors = base.calendar.colors.copy(
+                        headerColor = "#1e1b4b",
+                        subtitleColor = "#b8312e81",
+                        outOfMonthColor = "#5c4c1d95"
+                    ),
+                    weekdays = base.calendar.weekdays.copy(color = "#ad3730a3"),
+                    dates = base.calendar.dates.copy(
+                        textColor = "#1e1b4b",
+                        weekendTextColor = "#5b21b6",
+                        weekendBgColor = "#14ffffff",
+                        eventDayBgColor = "#2ec4b5fd"
+                    ),
+                    today = base.calendar.today.copy(
+                        bgColor = "#f472b6",
+                        textColor = "#ffffff",
+                        glowEnabled = true,
+                        glowIntensity = 42f
+                    )
+                ),
+                sources = base.sources.copy(
+                    fields = base.sources.fields.copy(
+                        textColor = "#1e1b4b",
+                        secondaryColor = "#b84338ca"
+                    )
+                )
+            )
+        }
+    )
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -159,7 +389,7 @@ private fun saveCroppedBackground(
     rotationDeg: Float,
     offsetX: Float,
     offsetY: Float
-): String? {
+): Pair<String, Float>? {
     if (stageSize.width <= 0 || stageSize.height <= 0) return null
     return runCatching {
         val outputW = 720
@@ -187,12 +417,33 @@ private fun saveCroppedBackground(
         }
         canvas.drawBitmap(source, matrix, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
 
+        // Sample average perceived luminance for auto-contrast overlay
+        val sampleSteps = 12
+        val sx = max(1, outputW / sampleSteps)
+        val sy = max(1, outputH / sampleSteps)
+        var lumSum = 0f
+        var count = 0
+        var py = sy / 2
+        while (py < outputH) {
+            var px = sx / 2
+            while (px < outputW) {
+                val c = result.getPixel(px, py)
+                lumSum += (0.299f * android.graphics.Color.red(c) +
+                    0.587f * android.graphics.Color.green(c) +
+                    0.114f * android.graphics.Color.blue(c)) / 255f
+                count++
+                px += sx
+            }
+            py += sy
+        }
+        val avgLuminance = if (count > 0) lumSum / count else 0.5f
+
         val outFile = File(context.filesDir, "widget_bg.jpg")
         FileOutputStream(outFile).use { stream ->
             result.compress(Bitmap.CompressFormat.JPEG, 86, stream)
         }
         result.recycle()
-        outFile.absolutePath
+        outFile.absolutePath to avgLuminance
     }.getOrNull()
 }
 
@@ -248,6 +499,10 @@ private fun VerreCalEditorScreen() {
                 feedback = "Impossible de lire cette image."
             }
         }
+    }
+
+    val deviceCalendars = remember(hasPermission) {
+        if (hasPermission) CalendarRepository.queryCalendars(context) else emptyList()
     }
 
     val previewBitmap = remember(config, hasPermission, bgRevision) {
@@ -307,6 +562,59 @@ private fun VerreCalEditorScreen() {
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Text("Autoriser l'accès aux calendriers Android")
+            }
+        }
+
+        // Ready-made one-click themes card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = cardColors,
+            border = cardBorder
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Thèmes prêts à l’emploi",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    QUICK_THEMES.forEach { theme ->
+                        FilterChip(
+                            selected = false,
+                            onClick = {
+                                config = theme.apply(config)
+                                feedback = "Thème « ${theme.label} » appliqué."
+                            },
+                            label = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(12.dp)
+                                            .clip(CircleShape)
+                                            .background(theme.accent)
+                                            .border(1.dp, theme.swatchA, CircleShape)
+                                    )
+                                    Text(theme.label)
+                                }
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = Color(0xFF1B2330),
+                                labelColor = Color(0xFFF1F5F9)
+                            )
+                        )
+                    }
+                }
             }
         }
 
@@ -385,6 +693,145 @@ private fun VerreCalEditorScreen() {
                             activeTrackColor = Color(0xFF7DA2D9)
                         )
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Contraste automatique",
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (config.glass.bgImageLuminance >= 0f) {
+                                    if (config.glass.bgImageLuminance > 0.5f) {
+                                        "Photo claire détectée · voile sombre adaptatif"
+                                    } else {
+                                        "Photo sombre détectée · lisibilité optimale"
+                                    }
+                                } else {
+                                    "Adapte la lisibilité des chiffres selon la photo"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = config.glass.bgAutoContrast,
+                            onCheckedChange = {
+                                config = config.copy(glass = config.glass.copy(bgAutoContrast = it))
+                            },
+                            colors = switchColors
+                        )
+                    }
+                }
+            }
+        }
+
+        // Device calendars selection card
+        if (hasPermission && deviceCalendars.isNotEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = cardColors,
+                border = cardBorder
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Calendriers affichés",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (config.sources.enabledCalendarIds.isEmpty()) {
+                                    "Tous les calendriers du téléphone"
+                                } else {
+                                    "${config.sources.enabledCalendarIds.size} sélectionné(s)"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (config.sources.enabledCalendarIds.isNotEmpty()) {
+                            TextButton(
+                                onClick = {
+                                    config = config.copy(
+                                        sources = config.sources.copy(enabledCalendarIds = emptyList())
+                                    )
+                                }
+                            ) {
+                                Text("Tout afficher", color = Color(0xFF93C5FD))
+                            }
+                        }
+                    }
+
+                    deviceCalendars.forEach { cal ->
+                        val allIds = deviceCalendars.map { it.id }
+                        val checked = config.sources.enabledCalendarIds.isEmpty() ||
+                            config.sources.enabledCalendarIds.contains(cal.id)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = { isChecked ->
+                                    val baseIds = if (config.sources.enabledCalendarIds.isEmpty()) {
+                                        allIds
+                                    } else {
+                                        config.sources.enabledCalendarIds
+                                    }
+                                    val nextIds = if (isChecked) {
+                                        (baseIds + cal.id).distinct()
+                                    } else {
+                                        baseIds.filter { it != cal.id }
+                                    }
+                                    val normalized = if (nextIds.size == allIds.size) emptyList() else nextIds
+                                    config = config.copy(
+                                        sources = config.sources.copy(enabledCalendarIds = normalized)
+                                    )
+                                },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = Color(0xFF7DA2D9),
+                                    checkmarkColor = Color(0xFF0B0E14)
+                                )
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (cal.color != 0) Color(cal.color) else Color(0xFF60A5FA)
+                                    )
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = cal.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                if (cal.account.isNotBlank()) {
+                                    Text(
+                                        text = cal.account,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -756,9 +1203,13 @@ private fun VerreCalEditorScreen() {
                 showCropDialog = false
                 cropSourceBitmap = null
             },
-            onConfirm = { path, opacity ->
+            onConfirm = { path, opacity, luminance ->
                 val updated = config.copy(
-                    glass = config.glass.copy(bgImagePath = path, bgImageOpacity = opacity)
+                    glass = config.glass.copy(
+                        bgImagePath = path,
+                        bgImageOpacity = opacity,
+                        bgImageLuminance = luminance
+                    )
                 )
                 config = updated
                 ConfigStore.saveConfig(context, updated)
@@ -778,7 +1229,7 @@ private fun PhotoCropDialog(
     aspectRatio: Float,
     initialOpacity: Float,
     onDismiss: () -> Unit,
-    onConfirm: (path: String, opacity: Float) -> Unit
+    onConfirm: (path: String, opacity: Float, luminance: Float) -> Unit
 ) {
     val context = LocalContext.current
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -914,7 +1365,7 @@ private fun PhotoCropDialog(
                         }
                         Button(
                             onClick = {
-                                val savedPath = saveCroppedBackground(
+                                val saved = saveCroppedBackground(
                                     context = context,
                                     source = bitmap,
                                     stageSize = stageSize,
@@ -924,8 +1375,8 @@ private fun PhotoCropDialog(
                                     offsetX = offsetX,
                                     offsetY = offsetY
                                 )
-                                if (savedPath != null) {
-                                    onConfirm(savedPath, opacity)
+                                if (saved != null) {
+                                    onConfirm(saved.first, opacity, saved.second)
                                 }
                             },
                             shape = RoundedCornerShape(12.dp),

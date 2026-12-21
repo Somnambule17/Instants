@@ -85,6 +85,103 @@ export const addDays = (date: Date, delta: number): Date => {
   return next;
 };
 
+export const RECURRENCE_LABELS: Record<string, string> = {
+  none: 'Aucune',
+  daily: 'Chaque jour',
+  weekly: 'Chaque semaine',
+  monthly: 'Chaque mois',
+  yearly: 'Chaque année',
+};
+
+/** Expand recurring events (daily, weekly, monthly, yearly) into occurrences within [rangeStart, rangeEnd] */
+export function expandEventsForRange(
+  events: CalendarEventItem[],
+  rangeStart: Date,
+  rangeEnd: Date
+): CalendarEventItem[] {
+  const startDay = new Date(rangeStart.getFullYear(), rangeStart.getMonth(), rangeStart.getDate());
+  const endDay = new Date(rangeEnd.getFullYear(), rangeEnd.getMonth(), rangeEnd.getDate());
+  const startKey = toDateKey(startDay);
+  const endKey = toDateKey(endDay);
+  const out: CalendarEventItem[] = [];
+
+  for (const ev of events) {
+    const rec = ev.recurrence || 'none';
+    if (rec === 'none') {
+      if (ev.dateKey >= startKey && ev.dateKey <= endKey) {
+        out.push(ev);
+      }
+      continue;
+    }
+
+    const [sy, sm, sd] = ev.dateKey.split('-').map(Number);
+    if (!sy || !sm || !sd) continue;
+    const origin = new Date(sy, sm - 1, sd);
+    if (origin > endDay) continue;
+
+    if (rec === 'daily') {
+      const first = origin > startDay ? origin : startDay;
+      let cursor = new Date(first.getFullYear(), first.getMonth(), first.getDate());
+      let guard = 0;
+      while (cursor <= endDay && guard < 400) {
+        const key = toDateKey(cursor);
+        out.push(key === ev.dateKey ? ev : { ...ev, id: `${ev.id}::${key}`, baseId: ev.id, dateKey: key });
+        cursor = addDays(cursor, 1);
+        guard++;
+      }
+    } else if (rec === 'weekly') {
+      let cursor = new Date(origin.getFullYear(), origin.getMonth(), origin.getDate());
+      if (cursor < startDay) {
+        const diffDays = Math.floor((startDay.getTime() - cursor.getTime()) / 86400000);
+        const weeksToSkip = Math.ceil(diffDays / 7);
+        cursor = addDays(cursor, weeksToSkip * 7);
+      }
+      let guard = 0;
+      while (cursor <= endDay && guard < 120) {
+        const key = toDateKey(cursor);
+        out.push(key === ev.dateKey ? ev : { ...ev, id: `${ev.id}::${key}`, baseId: ev.id, dateKey: key });
+        cursor = addDays(cursor, 7);
+        guard++;
+      }
+    } else if (rec === 'monthly') {
+      let y = origin.getFullYear();
+      let m = origin.getMonth();
+      if (y < startDay.getFullYear() || (y === startDay.getFullYear() && m < startDay.getMonth())) {
+        y = startDay.getFullYear();
+        m = startDay.getMonth();
+      }
+      let guard = 0;
+      while (guard < 36) {
+        const maxDay = new Date(y, m + 1, 0).getDate();
+        const candidate = new Date(y, m, Math.min(sd, maxDay));
+        if (candidate > endDay) break;
+        if (candidate >= origin && candidate >= startDay) {
+          const key = toDateKey(candidate);
+          out.push(key === ev.dateKey ? ev : { ...ev, id: `${ev.id}::${key}`, baseId: ev.id, dateKey: key });
+        }
+        m += 1;
+        if (m > 11) {
+          m = 0;
+          y += 1;
+        }
+        guard++;
+      }
+    } else if (rec === 'yearly') {
+      const startYear = Math.max(origin.getFullYear(), startDay.getFullYear());
+      for (let y = startYear; y <= endDay.getFullYear(); y++) {
+        const maxDay = new Date(y, sm, 0).getDate();
+        const candidate = new Date(y, sm - 1, Math.min(sd, maxDay));
+        if (candidate >= origin && candidate >= startDay && candidate <= endDay) {
+          const key = toDateKey(candidate);
+          out.push(key === ev.dateKey ? ev : { ...ev, id: `${ev.id}::${key}`, baseId: ev.id, dateKey: key });
+        }
+      }
+    }
+  }
+
+  return out;
+}
+
 /** ISO 8601 week number (Monday = first day of week, adapted for France) */
 export const getISOWeekNumber = (date: Date): number => {
   const tmp = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -206,6 +303,7 @@ export function buildSampleEvents(anchor: Date): CalendarEventItem[] {
       title: 'Anniversaire de Lucas',
       dateKey: toDateKey(addDays(anchor, 2)),
       allDay: true,
+      recurrence: 'yearly',
       specialKind: 'birthday',
       description: 'Prévoir le gâteau et le cadeau.',
     },
@@ -388,6 +486,7 @@ export const createDefaultWidgetConfig = (
     reflectionIntensity: 42,
     reflectionAngle: 130,
     bgImageOpacity: 65,
+    bgAutoContrast: true,
   },
   calendar: {
     viewMode: 'month',
@@ -538,21 +637,18 @@ export const PRESET_CONFIGS: Array<{
   id: string;
   label: string;
   description: string;
+  swatchA: string;
+  swatchB: string;
+  accent: string;
   apply: (base: WidgetConfig) => WidgetConfig;
 }> = [
   {
-    id: 'liquid-dusk',
-    label: 'Verre dynamique',
-    description: 'Reflets, bordure irisée et agenda combiné',
-    apply: (base) => ({
-      ...createDefaultWidgetConfig(base.id, base.name),
-      sources: { ...createDefaultWidgetConfig(base.id, base.name).sources },
-    }),
-  },
-  {
-    id: 'frosted-light',
-    label: 'Verre clair givré',
-    description: 'Surface lumineuse, idéal sur fond clair',
+    id: 'frosted',
+    label: 'Verre givré',
+    description: 'Clair, lumineux et contrasté',
+    swatchA: '#ffffff',
+    swatchB: '#dce8f8',
+    accent: '#1e3a5f',
     apply: (base) => ({
       ...base,
       glass: {
@@ -568,10 +664,11 @@ export const PRESET_CONFIGS: Array<{
         borderEnabled: true,
         borderColor: '#ffffff',
         iridescent: false,
-        shadowIntensity: 18,
+        shadowEnabled: true,
+        shadowIntensity: 20,
         shadowColor: '#334155',
         reflectionEnabled: true,
-        reflectionIntensity: 55,
+        reflectionIntensity: 52,
       },
       calendar: {
         ...base.calendar,
@@ -590,7 +687,13 @@ export const PRESET_CONFIGS: Array<{
           weekendBgColor: 'rgba(15,23,42,0.04)',
           eventDayBgColor: 'rgba(59,91,140,0.12)',
         },
-        today: { ...base.calendar.today, bgColor: '#1e3a5f', textColor: '#ffffff', glowIntensity: 25 },
+        today: {
+          ...base.calendar.today,
+          bgColor: '#1e3a5f',
+          textColor: '#ffffff',
+          glowEnabled: true,
+          glowIntensity: 25,
+        },
       },
       sources: {
         ...base.sources,
@@ -603,27 +706,33 @@ export const PRESET_CONFIGS: Array<{
     }),
   },
   {
-    id: 'dark-smoked',
-    label: 'Verre sombre fumé',
-    description: 'Contraste profond et typographie nette',
+    id: 'obsidian',
+    label: 'Obsidienne',
+    description: 'Verre fumé sombre et accent cuivré',
+    swatchA: '#0b0f17',
+    swatchB: '#1a2232',
+    accent: '#e2a384',
     apply: (base) => ({
       ...base,
       glass: {
         ...base.glass,
-        opacity: 68,
+        opacity: 72,
         blurPreset: 'strong',
         blurRadius: 24,
         style: 'dark',
-        colorMode: 'solid',
-        tintColor: '#0d1320',
-        tintIntensity: 70,
+        colorMode: 'gradient',
+        tintColor: '#0b0f17',
+        tintColorEnd: '#1a2232',
+        tintIntensity: 72,
         borderEnabled: true,
         borderColor: 'rgba(255,255,255,0.22)',
         borderGlowIntensity: 18,
         iridescent: false,
+        shadowEnabled: true,
         shadowIntensity: 52,
+        shadowColor: '#020617',
         reflectionEnabled: true,
-        reflectionIntensity: 22,
+        reflectionIntensity: 24,
       },
       calendar: {
         ...base.calendar,
@@ -642,7 +751,13 @@ export const PRESET_CONFIGS: Array<{
           weekendBgColor: 'rgba(255,255,255,0.04)',
           eventDayBgColor: 'rgba(226,163,132,0.16)',
         },
-        today: { ...base.calendar.today, bgColor: '#e2a384', textColor: '#0f172a' },
+        today: {
+          ...base.calendar.today,
+          bgColor: '#e2a384',
+          textColor: '#0f172a',
+          glowEnabled: true,
+          glowIntensity: 48,
+        },
       },
       sources: {
         ...base.sources,
@@ -655,39 +770,126 @@ export const PRESET_CONFIGS: Array<{
     }),
   },
   {
-    id: 'minimal-clear',
-    label: 'Cristal ultra-transparent',
-    description: 'Opacité minimale et contour lumineux fin',
+    id: 'minimal',
+    label: 'Minimaliste',
+    description: 'Ultra-transparent et épuré',
+    swatchA: '#1e293b',
+    swatchB: '#334155',
+    accent: '#f8fafc',
     apply: (base) => ({
       ...base,
       glass: {
         ...base.glass,
         opacity: 10,
         blurPreset: 'light',
-        blurRadius: 8,
+        blurRadius: 6,
         style: 'tinted',
         colorMode: 'solid',
         tintColor: '#ffffff',
-        tintIntensity: 20,
+        tintIntensity: 18,
         borderEnabled: true,
-        borderColor: 'rgba(255,255,255,0.55)',
+        borderColor: 'rgba(255,255,255,0.42)',
         borderWidth: 1,
-        iridescent: true,
-        iridescentIntensity: 62,
+        iridescent: false,
         shadowEnabled: false,
         reflectionEnabled: true,
-        reflectionIntensity: 28,
+        reflectionIntensity: 20,
       },
       calendar: {
         ...base.calendar,
-        viewMode: 'month',
-        dates: { ...base.calendar.dates, shape: 'circle', weekendBgColor: 'transparent', eventDayBgColor: 'rgba(255,255,255,0.12)' },
+        colors: {
+          ...base.calendar.colors,
+          headerColor: '#ffffff',
+          subtitleColor: 'rgba(226,232,240,0.78)',
+          outOfMonthColor: 'rgba(203,213,225,0.34)',
+        },
+        weekdays: { ...base.calendar.weekdays, color: 'rgba(241,245,249,0.72)' },
+        dates: {
+          ...base.calendar.dates,
+          shape: 'circle',
+          textColor: '#f8fafc',
+          weekendTextColor: '#cbd5e1',
+          weekendBgColor: 'transparent',
+          eventDayBgColor: 'rgba(255,255,255,0.1)',
+        },
+        today: {
+          ...base.calendar.today,
+          bgColor: '#ffffff',
+          textColor: '#0f172a',
+          glowEnabled: false,
+        },
       },
-      layout: {
-        ...base.layout,
-        gridCols: 4,
-        gridRows: 3,
-        visibleBlocks: { header: true, calendar: true, events: false, tasks: false },
+      sources: {
+        ...base.sources,
+        fields: {
+          ...base.sources.fields,
+          textColor: '#f8fafc',
+          secondaryColor: 'rgba(226,232,240,0.72)',
+        },
+      },
+    }),
+  },
+  {
+    id: 'pastel',
+    label: 'Pastel',
+    description: 'Dégradé lavande et ciel irisé',
+    swatchA: '#f5d0fe',
+    swatchB: '#bae6fd',
+    accent: '#f472b6',
+    apply: (base) => ({
+      ...base,
+      glass: {
+        ...base.glass,
+        opacity: 44,
+        blurPreset: 'strong',
+        blurRadius: 22,
+        style: 'tinted',
+        colorMode: 'gradient',
+        tintColor: '#f5d0fe',
+        tintColorEnd: '#bae6fd',
+        gradientAngle: 135,
+        tintIntensity: 52,
+        borderEnabled: true,
+        borderColor: 'rgba(255,255,255,0.65)',
+        iridescent: true,
+        iridescentIntensity: 55,
+        shadowEnabled: true,
+        shadowIntensity: 26,
+        shadowColor: '#312e81',
+        reflectionEnabled: true,
+        reflectionIntensity: 48,
+      },
+      calendar: {
+        ...base.calendar,
+        colors: {
+          ...base.calendar.colors,
+          headerColor: '#1e1b4b',
+          subtitleColor: 'rgba(49,46,129,0.72)',
+          outOfMonthColor: 'rgba(76,29,149,0.36)',
+        },
+        weekdays: { ...base.calendar.weekdays, color: 'rgba(55,48,163,0.68)' },
+        dates: {
+          ...base.calendar.dates,
+          textColor: '#1e1b4b',
+          weekendTextColor: '#5b21b6',
+          weekendBgColor: 'rgba(255,255,255,0.1)',
+          eventDayBgColor: 'rgba(196,181,253,0.2)',
+        },
+        today: {
+          ...base.calendar.today,
+          bgColor: '#f472b6',
+          textColor: '#ffffff',
+          glowEnabled: true,
+          glowIntensity: 42,
+        },
+      },
+      sources: {
+        ...base.sources,
+        fields: {
+          ...base.sources.fields,
+          textColor: '#1e1b4b',
+          secondaryColor: 'rgba(67,56,202,0.72)',
+        },
       },
     }),
   },

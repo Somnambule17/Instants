@@ -9,7 +9,7 @@ interface PhotoCropModalProps {
   aspectHeight: number;
   cornerRadius: number;
   onClose: () => void;
-  onSave: (dataUrl: string, opacity: number) => void;
+  onSave: (dataUrl: string, opacity: number, luminance: number) => void;
   onRemove: () => void;
 }
 
@@ -152,8 +152,31 @@ export const PhotoCropModal: React.FC<PhotoCropModalProps> = ({
     ctx.drawImage(imgRef.current, -drawW / 2, -drawH / 2, drawW, drawH);
     ctx.restore();
 
+    // Sample average perceived luminance for auto-contrast scrim
+    let avgLuminance = 0.5;
+    try {
+      const sampleW = 24;
+      const sampleH = 24;
+      const sampleCanvas = document.createElement('canvas');
+      sampleCanvas.width = sampleW;
+      sampleCanvas.height = sampleH;
+      const sctx = sampleCanvas.getContext('2d');
+      if (sctx) {
+        sctx.drawImage(canvas, 0, 0, sampleW, sampleH);
+        const pixels = sctx.getImageData(0, 0, sampleW, sampleH).data;
+        let lumSum = 0;
+        const count = sampleW * sampleH;
+        for (let i = 0; i < pixels.length; i += 4) {
+          lumSum += (0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2]) / 255;
+        }
+        avgLuminance = lumSum / count;
+      }
+    } catch {
+      avgLuminance = 0.5;
+    }
+
     const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-    onSave(dataUrl, opacity);
+    onSave(dataUrl, opacity, Number(avgLuminance.toFixed(3)));
     onClose();
   };
 

@@ -32,6 +32,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                 updateWidget(context, manager, id)
             }
             schedulePeriodicSync(context)
+            NotificationScheduler.scheduleUpcoming(context, ConfigStore.loadConfig(context))
         }
 
         fun schedulePeriodicSync(context: Context) {
@@ -131,6 +132,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             updateWidget(context, manager, id)
         }
         schedulePeriodicSync(context)
+        NotificationScheduler.scheduleUpcoming(context, ConfigStore.loadConfig(context))
     }
 
     override fun onAppWidgetOptionsChanged(

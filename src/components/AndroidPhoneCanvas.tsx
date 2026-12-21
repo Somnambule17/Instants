@@ -18,9 +18,12 @@ import {
   Clock,
   Check,
   Calendar as CalendarIcon,
+  Pencil,
+  Repeat,
 } from 'lucide-react';
 import {
   CalendarEventItem,
+  EventRecurrence,
   TaskItem,
   WallpaperId,
   WidgetConfig,
@@ -28,8 +31,10 @@ import {
 import {
   CALENDAR_SOURCES,
   MONTH_NAMES_FR,
+  RECURRENCE_LABELS,
   WALLPAPERS,
   WEEKDAY_LABELS_FR,
+  expandEventsForRange,
   getISOWeekNumber,
   isFrenchSchoolHoliday,
   toDateKey,
@@ -51,6 +56,8 @@ interface AndroidPhoneCanvasProps {
   tasks: TaskItem[];
   onToggleTask: (taskId: string) => void;
   onCreateEvent: (event: Omit<CalendarEventItem, 'id'>) => void;
+  onUpdateEvent: (event: CalendarEventItem) => void;
+  onDeleteEvent: (eventId: string) => void;
   viewDate: Date;
   selectedDate: Date;
   onChangeViewDate: (next: Date) => void;
@@ -88,6 +95,8 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
   tasks,
   onToggleTask,
   onCreateEvent,
+  onUpdateEvent,
+  onDeleteEvent,
   viewDate,
   selectedDate,
   onChangeViewDate,
@@ -99,6 +108,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
   const [imgError, setImgError] = useState<Record<string, boolean>>({});
   const [dayDetailDate, setDayDetailDate] = useState<Date | null>(null);
   const [addEventOpen, setAddEventOpen] = useState(false);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState('');
   const [newDateKey, setNewDateKey] = useState(() => toDateKey(today));
   const [newAllDay, setNewAllDay] = useState(false);
@@ -107,6 +117,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
   const [newLocation, setNewLocation] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [newColor, setNewColor] = useState('#60a5fa');
+  const [newRecurrence, setNewRecurrence] = useState<EventRecurrence>('none');
   const [newCalendarId, setNewCalendarId] = useState(CALENDAR_SOURCES[0]?.id || 'personal');
 
   const activeWidget = widgets.find((w) => w.id === activeWidgetId) || widgets[0];
@@ -116,6 +127,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
     const defaultCalId = activeWidget.sources.enabledCalendarIds[0] || CALENDAR_SOURCES[0]?.id || 'personal';
     const defaultColor = CALENDAR_SOURCES.find((s) => s.id === defaultCalId)?.color || '#60a5fa';
     setDayDetailDate(null);
+    setEditingEventId(null);
     setNewTitle('');
     setNewDateKey(toDateKey(date));
     setNewAllDay(false);
@@ -124,7 +136,27 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
     setNewLocation('');
     setNewDescription('');
     setNewColor(defaultColor);
+    setNewRecurrence('none');
     setNewCalendarId(defaultCalId);
+    setAddEventOpen(true);
+  };
+
+  const openEditEventModal = (ev: CalendarEventItem) => {
+    const baseId = ev.baseId || ev.id;
+    const baseEvent = events.find((item) => item.id === baseId) || ev;
+    const fallbackColor = CALENDAR_SOURCES.find((s) => s.id === baseEvent.calendarId)?.color || '#60a5fa';
+    setDayDetailDate(null);
+    setEditingEventId(baseId);
+    setNewTitle(baseEvent.title);
+    setNewDateKey(baseEvent.dateKey);
+    setNewAllDay(Boolean(baseEvent.allDay));
+    setNewStartTime(baseEvent.startTime || '09:00');
+    setNewEndTime(baseEvent.endTime || '10:00');
+    setNewLocation(baseEvent.location || '');
+    setNewDescription(baseEvent.description || '');
+    setNewColor(baseEvent.customColor || fallbackColor);
+    setNewRecurrence(baseEvent.recurrence || 'none');
+    setNewCalendarId(baseEvent.calendarId);
     setAddEventOpen(true);
   };
 
@@ -145,7 +177,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
     e.preventDefault();
     const title = newTitle.trim();
     if (!title || !newDateKey) return;
-    onCreateEvent({
+    const payload = {
       title,
       calendarId: newCalendarId,
       dateKey: newDateKey,
@@ -156,9 +188,21 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
       location: newLocation.trim() || undefined,
       description: newDescription.trim() || undefined,
       customColor: newColor,
-    });
+      recurrence: newRecurrence === 'none' ? undefined : newRecurrence,
+    };
+    if (editingEventId) {
+      const existing = events.find((item) => item.id === editingEventId);
+      onUpdateEvent({
+        ...existing,
+        ...payload,
+        id: editingEventId,
+      });
+    } else {
+      onCreateEvent(payload);
+    }
     const [y, m, d] = newDateKey.split('-').map(Number);
     setAddEventOpen(false);
+    setEditingEventId(null);
     if (y && m && d) {
       setDayDetailDate(new Date(y, m - 1, d));
     }
@@ -186,10 +230,11 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
 
   const dayDetailKey = dayDetailDate ? toDateKey(dayDetailDate) : null;
   const dayDetailEvents = useMemo(() => {
-    if (!dayDetailKey) return [];
+    if (!dayDetailDate || !dayDetailKey) return [];
     const { sources, calendar } = activeWidget;
     const keyword = sources.keywordFilter.trim().toLowerCase();
-    return events.filter((ev) => {
+    const expanded = expandEventsForRange(events, dayDetailDate, dayDetailDate);
+    return expanded.filter((ev) => {
       if (ev.dateKey !== dayDetailKey) return false;
       if (!sources.enabledCalendarIds.includes(ev.calendarId)) return false;
       if (!sources.showAllDay && ev.allDay) return false;
@@ -206,7 +251,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
       if (ev.specialKind === 'leave' && !calendar.specialDays.showLeaves) return false;
       return true;
     });
-  }, [dayDetailKey, events, activeWidget]);
+  }, [dayDetailDate, dayDetailKey, events, activeWidget]);
 
   const dayDetailTasks = useMemo(() => {
     if (!dayDetailKey || !activeWidget.sources.tasksEnabled) return [];
@@ -593,14 +638,46 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                                   {sourceName}
                                 </span>
                               </div>
-                              <div
-                                className={`text-[13px] font-semibold leading-snug ${
-                                  wallpaper.isLight ? 'text-slate-900' : 'text-white'
-                                }`}
-                              >
-                                {ev.title}
+                              <div className="flex items-start justify-between gap-2">
+                                <div
+                                  className={`text-[13px] font-semibold leading-snug min-w-0 ${
+                                    wallpaper.isLight ? 'text-slate-900' : 'text-white'
+                                  }`}
+                                >
+                                  {ev.title}
+                                </div>
+                                {ev.specialKind !== 'holiday' && (
+                                  <div className="flex items-center gap-0.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditEventModal(ev)}
+                                      aria-label={`Modifier ${ev.title}`}
+                                      title="Modifier"
+                                      className={`w-6 h-6 rounded-lg flex items-center justify-center transition-colors active:scale-90 ${
+                                        wallpaper.isLight
+                                          ? 'text-slate-600 hover:bg-slate-900/10 hover:text-slate-900'
+                                          : 'text-slate-300 hover:bg-white/15 hover:text-white'
+                                      }`}
+                                    >
+                                      <Pencil className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => onDeleteEvent(ev.baseId || ev.id)}
+                                      aria-label={`Supprimer ${ev.title}`}
+                                      title="Supprimer"
+                                      className={`w-6 h-6 rounded-lg flex items-center justify-center transition-colors active:scale-90 ${
+                                        wallpaper.isLight
+                                          ? 'text-slate-600 hover:bg-rose-500/15 hover:text-rose-600'
+                                          : 'text-slate-300 hover:bg-rose-500/20 hover:text-rose-300'
+                                      }`}
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                    </button>
+                                  </div>
+                                )}
                               </div>
-                              {(ev.durationLabel || ev.location) && (
+                              {(ev.durationLabel || ev.location || (ev.recurrence && ev.recurrence !== 'none')) && (
                                 <div
                                   className={`flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] ${
                                     wallpaper.isLight ? 'text-slate-600' : 'text-slate-300'
@@ -610,6 +687,12 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                                     <span className="inline-flex items-center gap-1 tabular-nums">
                                       <Clock className="w-3 h-3 shrink-0" />
                                       {ev.durationLabel}
+                                    </span>
+                                  )}
+                                  {ev.recurrence && ev.recurrence !== 'none' && (
+                                    <span className="inline-flex items-center gap-1">
+                                      <Repeat className="w-3 h-3 shrink-0" />
+                                      {RECURRENCE_LABELS[ev.recurrence]}
                                     </span>
                                   )}
                                   {ev.location && (
@@ -738,7 +821,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                       wallpaper.isLight ? 'text-slate-900' : 'text-white'
                     }`}
                   >
-                    Nouvel événement
+                    {editingEventId ? 'Modifier l’événement' : 'Nouvel événement'}
                   </div>
                   <button
                     type="button"
@@ -942,6 +1025,45 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                     </div>
                   </div>
 
+                  <div className="space-y-1.5">
+                    <span
+                      className={`text-[10px] font-semibold uppercase tracking-wide ${
+                        wallpaper.isLight ? 'text-slate-500' : 'text-slate-300/80'
+                      }`}
+                    >
+                      Récurrence
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { id: 'none', label: 'Aucune' },
+                          { id: 'daily', label: 'Jour' },
+                          { id: 'weekly', label: 'Semaine' },
+                          { id: 'monthly', label: 'Mois' },
+                          { id: 'yearly', label: 'Année' },
+                        ] as Array<{ id: EventRecurrence; label: string }>
+                      ).map((opt) => {
+                        const selected = newRecurrence === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setNewRecurrence(opt.id)}
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-medium border transition-all active:scale-95 ${
+                              selected
+                                ? 'bg-[#7da2d9] text-slate-950 border-[#7da2d9]'
+                                : wallpaper.isLight
+                                  ? 'bg-white/55 text-slate-700 border-slate-900/12'
+                                  : 'bg-white/10 text-slate-200 border-white/15'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className="space-y-1">
                     <span
                       className={`text-[10px] font-semibold uppercase tracking-wide ${
@@ -1003,7 +1125,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                     type="submit"
                     className="flex-1 py-2 rounded-xl text-xs font-semibold bg-[#7da2d9] text-slate-950 hover:bg-[#93b4e4] transition-all active:scale-95"
                   >
-                    Ajouter
+                    {editingEventId ? 'Enregistrer' : 'Ajouter'}
                   </button>
                 </div>
               </form>
