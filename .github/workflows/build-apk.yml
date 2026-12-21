@@ -86,13 +86,28 @@ jobs:
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Configurer Gradle 8.10.2
+      - name: Configurer Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '8.9'
+          cache-disabled: true
+
+      - name: Vérifier l'accès aux dépôts Maven
+        shell: bash
+        run: |
+          set +e
+          echo "Google Maven (apkzlib 8.7.3):"
+          curl -sS -o /dev/null -w "HTTP %{http_code}\n" "https://dl.google.com/dl/android/maven2/com/android/tools/build/apkzlib/8.7.3/apkzlib-8.7.3.pom"
+          echo "Miroir GCS Maven Central:"
+          curl -sS -o /dev/null -w "HTTP %{http_code}\n" "https://maven-central.storage-download.googleapis.com/maven2/org/bouncycastle/bcprov-jdk18on/1.78.1/bcprov-jdk18on-1.78.1.pom"
+          echo "Maven Central:"
+          curl -sS -o /dev/null -w "HTTP %{http_code}\n" "https://repo.maven.apache.org/maven2/org/bouncycastle/bcprov-jdk18on/1.78.1/bcprov-jdk18on-1.78.1.pom"
 
       - name: Compiler l'APK Debug
-        run: gradle -p android assembleDebug --no-daemon --stacktrace
+        working-directory: android
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000"
+        run: gradle assembleDebug --no-daemon --console=plain
 
       - name: Publier l'APK en artefact téléchargeable
         uses: actions/upload-artifact@v4
