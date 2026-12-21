@@ -35,7 +35,8 @@ data class DeviceEvent(
     val endTime: LocalTime? = null,
     val description: String? = null,
     val calendarId: Long = 0L,
-    val rrule: String? = null
+    val rrule: String? = null,
+    val creatorFirstName: String? = null
 )
 
 object CalendarRepository {
@@ -145,7 +146,8 @@ object CalendarRepository {
         context: Context,
         startDate: LocalDate,
         endDate: LocalDate,
-        sources: SourcesConfig
+        sources: SourcesConfig,
+        includeCreatorNames: Boolean = false
     ): List<DeviceEvent> {
         if (!hasCalendarPermission(context)) return emptyList()
 
@@ -167,7 +169,9 @@ object CalendarRepository {
             CalendarContract.Instances.DISPLAY_COLOR,
             CalendarContract.Instances.EVENT_LOCATION,
             CalendarContract.Instances.DESCRIPTION,
-            CalendarContract.Instances.RRULE
+            CalendarContract.Instances.RRULE,
+            CalendarContract.Instances.ORGANIZER,
+            CalendarContract.Instances.OWNER_ACCOUNT
         )
 
         val enabledIds = sources.enabledCalendarIds.toSet()
@@ -192,6 +196,8 @@ object CalendarRepository {
                 val locIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_LOCATION)
                 val descIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.DESCRIPTION)
                 val rruleIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.RRULE)
+                val organizerIdx = cursor.getColumnIndex(CalendarContract.Instances.ORGANIZER)
+                val ownerIdx = cursor.getColumnIndex(CalendarContract.Instances.OWNER_ACCOUNT)
 
                 while (cursor.moveToNext()) {
                     val calIdLong = cursor.getLong(calIdIdx)
@@ -199,10 +205,13 @@ object CalendarRepository {
                     val allDay = cursor.getInt(allDayIdx) == 1
                     if (!sources.showAllDay && allDay) continue
 
+                    val eventId = cursor.getLong(idIdx)
                     val title = cursor.getString(titleIdx) ?: "(Sans titre)"
                     val loc = cursor.getString(locIdx)
                     val desc = cursor.getString(descIdx)
                     val rrule = cursor.getString(rruleIdx)
+                    val organizer = if (organizerIdx >= 0) cursor.getString(organizerIdx) else null
+                    val ownerAccount = if (ownerIdx >= 0) cursor.getString(ownerIdx) else null
                     if (keyword.isNotEmpty() &&
                         !title.lowercase().contains(keyword) &&
                         !(loc ?: "").lowercase().contains(keyword)
@@ -222,9 +231,16 @@ object CalendarRepository {
                     } else {
                         null
                     }
+                    val creatorFirstName = resolveCreatorFirstName(
+                        context = context,
+                        eventId = eventId,
+                        organizer = organizer,
+                        ownerAccount = ownerAccount,
+                        lookupAttendees = includeCreatorNames
+                    )
                     result.add(
                         DeviceEvent(
-                            id = cursor.getLong(idIdx),
+                            id = eventId,
                             title = title,
                             date = zdt.toLocalDate(),
                             startTime = if (allDay) null else zdt.toLocalTime(),
@@ -234,7 +250,8 @@ object CalendarRepository {
                             endTime = endZdt?.toLocalTime(),
                             description = desc,
                             calendarId = calIdLong,
-                            rrule = rrule
+                            rrule = rrule,
+                            creatorFirstName = creatorFirstName
                         )
                     )
                 }
@@ -242,6 +259,106 @@ object CalendarRepository {
         }
 
         return result
+    }
+
+    private fun resolveCreatorFirstName(
+        context: Context,
+        eventId: Long,
+        organizer: String?,
+        ownerAccount: String?,
+        lookupAttendees: Boolean
+    ): String? {
+        if (lookupAttendees) {
+            val attendeeName = queryOrganizerAttendeeName(context, eventId, organizer)
+            extractFirstName(attendeeName)?.let { return it }
+        }
+        extractFirstName(organizer)?.let { return it }
+        return extractFirstName(ownerAccount)
+    }
+
+    private fun queryOrganizerAttendeeName(
+        context: Context,
+        eventId: Long,
+        organizerEmail: String?
+    ): String? {
+        val projection = arrayOf(
+            CalendarContract.Attendees.ATTENDEE_NAME,
+            CalendarContract.Attendees.ATTENDEE_EMAIL,
+            CalendarContract.Attendees.ATTENDEE_RELATIONSHIP
+        )
+        return runCatching {
+            context.contentResolver.query(
+                CalendarContract.Attendees.CONTENT_URI,
+                projection,
+                "${CalendarContract.Attendees.EVENT_ID} = ?",
+                arrayOf(eventId.toString()),
+                null
+            )?.use { cursor ->
+                val nameIdx = cursor.getColumnIndex(CalendarContract.Attendees.ATTENDEE_NAME)
+                val emailIdx = cursor.getColumnIndex(CalendarContract.Attendees.ATTENDEE_EMAIL)
+                val relIdx = cursor.getColumnIndex(CalendarContract.Attendees.ATTENDEE_RELATIONSHIP)
+                var fallbackMatch: String? = null
+                while (cursor.moveToNext()) {
+                    val name = if (nameIdx >= 0) cursor.getString(nameIdx)?.trim() else null
+                    val email = if (emailIdx >= 0) cursor.getString(emailIdx)?.trim() else null
+                    val rel = if (relIdx >= 0) cursor.getInt(relIdx) else -1
+                    if (name.isNullOrBlank()) continue
+                    if (rel == CalendarContract.Attendees.RELATIONSHIP_ORGANIZER) {
+                        return@use name
+                    }
+                    if (!organizerEmail.isNullOrBlank() && email.equals(organizerEmail, ignoreCase = true)) {
+                        fallbackMatch = name
+                    }
+                }
+                fallbackMatch
+            }
+        }.getOrNull()
+    }
+
+    private fun extractFirstName(raw: String?): String? {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+
+        val ignoredTerms = setOf(
+            "unknown", "noreply", "no-reply", "admin", "calendar",
+            "agenda", "contact", "info", "owner", "local", "calendrier"
+        )
+
+        val candidate = if (trimmed.contains("@")) {
+            val atIndex = trimmed.indexOf('@')
+            val localPart = trimmed.substring(0, atIndex).trim()
+            val domain = trimmed.substring(atIndex + 1).lowercase()
+            if (domain.endsWith("group.calendar.google.com") ||
+                domain.endsWith("holiday.calendar.google.com") ||
+                domain.endsWith("import.calendar.google.com") ||
+                domain.endsWith("resource.calendar.google.com") ||
+                domain.endsWith("calendar.google.com") ||
+                domain == "local" ||
+                domain == "localhost"
+            ) {
+                return null
+            }
+            if (localPart.lowercase() in ignoredTerms) return null
+            localPart.split(Regex("[._+\\s]+")).firstOrNull().orEmpty()
+        } else {
+            val firstWord = trimmed.split(Regex("\\s+")).firstOrNull().orEmpty()
+            if (firstWord.lowercase() in ignoredTerms) return null
+            firstWord
+        }
+
+        val cleaned = candidate
+            .replace(Regex("[0-9]+"), "")
+            .trim('-', '\'', ' ')
+        if (cleaned.length < 2 || cleaned.length > 24) return null
+        if (!cleaned.all { it.isLetter() || it == '-' || it == '\'' }) return null
+
+        return cleaned
+            .split('-')
+            .filter { it.isNotEmpty() }
+            .joinToString("-") { part ->
+                part.lowercase().replaceFirstChar { ch -> ch.titlecase() }
+            }
+            .takeIf { it.length >= 2 }
     }
 
     private fun buildEventValues(

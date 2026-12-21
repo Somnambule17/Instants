@@ -233,7 +233,13 @@ private fun DayDetailPopupScreen(
 
     val events: List<DeviceEvent> = remember(date, hasReadPermission, combinedTick) {
         if (hasReadPermission) {
-            CalendarRepository.queryEvents(context, date, date, config.sources)
+            CalendarRepository.queryEvents(
+                context = context,
+                startDate = date,
+                endDate = date,
+                sources = config.sources,
+                includeCreatorNames = true
+            )
         } else {
             emptyList()
         }
@@ -1198,6 +1204,16 @@ private fun DayDetailPopupScreen(
                                                 color = subColor.copy(alpha = 0.9f),
                                                 fontSize = 11.sp,
                                                 maxLines = 3,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        if (!ev.creatorFirstName.isNullOrBlank()) {
+                                            Text(
+                                                text = "Par ${ev.creatorFirstName}",
+                                                color = subColor.copy(alpha = 0.85f),
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }

@@ -93,6 +93,51 @@ export const RECURRENCE_LABELS: Record<string, string> = {
   yearly: 'Chaque année',
 };
 
+/** Extract only a clean first name from a Google display name or email address (never returns full email). */
+export function extractFirstName(raw?: string): string | null {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return null;
+
+  const ignored = new Set([
+    'unknown', 'noreply', 'no-reply', 'admin', 'calendar',
+    'agenda', 'contact', 'info', 'owner', 'local', 'calendrier',
+  ]);
+
+  let candidate = '';
+  if (trimmed.includes('@')) {
+    const atIdx = trimmed.indexOf('@');
+    const localPart = trimmed.slice(0, atIdx).trim();
+    const domain = trimmed.slice(atIdx + 1).toLowerCase();
+    if (
+      domain.endsWith('group.calendar.google.com') ||
+      domain.endsWith('holiday.calendar.google.com') ||
+      domain.endsWith('import.calendar.google.com') ||
+      domain.endsWith('resource.calendar.google.com') ||
+      domain.endsWith('calendar.google.com') ||
+      domain === 'local' ||
+      domain === 'localhost'
+    ) {
+      return null;
+    }
+    if (ignored.has(localPart.toLowerCase())) return null;
+    candidate = localPart.split(/[._+\s]+/)[0] || '';
+  } else {
+    const firstWord = trimmed.split(/\s+/)[0] || '';
+    if (ignored.has(firstWord.toLowerCase())) return null;
+    candidate = firstWord;
+  }
+
+  const cleaned = candidate.replace(/\d+/g, '').replace(/^[-'\s]+|[-'\s]+$/g, '');
+  if (cleaned.length < 2 || cleaned.length > 24) return null;
+  if (!/^[\p{L}'-]+$/u.test(cleaned)) return null;
+
+  return cleaned
+    .split('-')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join('-');
+}
+
 /** Expand recurring events (daily, weekly, monthly, yearly) into occurrences within [rangeStart, rangeEnd] */
 export function expandEventsForRange(
   events: CalendarEventItem[],
@@ -275,6 +320,7 @@ export function buildSampleEvents(anchor: Date): CalendarEventItem[] {
       durationLabel: '45 min',
       location: 'Salle Verrière · Visio',
       description: 'Revue des maquettes widgets et calendrier des prochaines versions.',
+      creator: 'sophie.leroy@gmail.com',
     },
     {
       id: 'ev-2',
@@ -285,6 +331,7 @@ export function buildSampleEvents(anchor: Date): CalendarEventItem[] {
       endTime: '13:45',
       durationLabel: '1 h 15',
       location: 'Bistrot du Canal',
+      creator: 'claire.martin@gmail.com',
     },
     {
       id: 'ev-3',
@@ -296,6 +343,7 @@ export function buildSampleEvents(anchor: Date): CalendarEventItem[] {
       durationLabel: '1 h 30',
       location: 'Bureau 3B',
       description: 'Validation du rendu Liquid Glass sur écrans OLED.',
+      creator: 'thomas.bernard@gmail.com',
     },
     {
       id: 'ev-4',
@@ -306,6 +354,7 @@ export function buildSampleEvents(anchor: Date): CalendarEventItem[] {
       recurrence: 'yearly',
       specialKind: 'birthday',
       description: 'Prévoir le gâteau et le cadeau.',
+      creator: 'emma.dupont@gmail.com',
     },
     {
       id: 'ev-5',
@@ -316,6 +365,7 @@ export function buildSampleEvents(anchor: Date): CalendarEventItem[] {
       endTime: '19:30',
       durationLabel: '1 h',
       location: 'Parc des Buttes',
+      creator: 'lucas.moreau@gmail.com',
     },
     {
       id: 'ev-6',
@@ -326,6 +376,7 @@ export function buildSampleEvents(anchor: Date): CalendarEventItem[] {
       endTime: '22:30',
       durationLabel: '2 h 30',
       location: 'Lyon 6e',
+      creator: 'camille.laurent@gmail.com',
     },
     {
       id: 'ev-7',
@@ -336,6 +387,7 @@ export function buildSampleEvents(anchor: Date): CalendarEventItem[] {
       endTime: '16:45',
       durationLabel: '45 min',
       declined: true,
+      creator: 'nicolas.petit@gmail.com',
     },
     {
       id: 'ev-8',
@@ -346,6 +398,7 @@ export function buildSampleEvents(anchor: Date): CalendarEventItem[] {
       endTime: '11:30',
       durationLabel: '30 min',
       location: 'Cabinet Dr. Martin',
+      creator: 'claire.martin@gmail.com',
     },
     {
       id: 'ev-9',
@@ -356,6 +409,7 @@ export function buildSampleEvents(anchor: Date): CalendarEventItem[] {
       specialKind: 'leave',
       location: 'Côte d’Émeraude',
       description: 'Congé posé — départ vendredi matin.',
+      creator: 'camille.laurent@gmail.com',
     },
     {
       id: 'ev-10',
@@ -366,6 +420,7 @@ export function buildSampleEvents(anchor: Date): CalendarEventItem[] {
       endTime: '16:00',
       durationLabel: '1 h',
       location: 'GitHub Actions',
+      creator: 'thomas.bernard@gmail.com',
     },
     {
       id: 'ev-11',
@@ -376,6 +431,7 @@ export function buildSampleEvents(anchor: Date): CalendarEventItem[] {
       endTime: '23:00',
       durationLabel: '2 h 15',
       location: 'Cinéma Lumière',
+      creator: 'claire.martin@gmail.com',
     },
   ];
 

@@ -20,6 +20,7 @@ import {
   Calendar as CalendarIcon,
   Pencil,
   Repeat,
+  User,
 } from 'lucide-react';
 import {
   CalendarEventItem,
@@ -35,6 +36,7 @@ import {
   WALLPAPERS,
   WEEKDAY_LABELS_FR,
   expandEventsForRange,
+  extractFirstName,
   getISOWeekNumber,
   isFrenchSchoolHoliday,
   toDateKey,
@@ -611,6 +613,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                       {dayDetailEvents.map((ev) => {
                         const color = getDetailEventColor(ev);
                         const sourceName = sourceMap.get(ev.calendarId)?.name || 'Agenda';
+                        const creatorFirstName = extractFirstName(ev.creator);
                         const timeLabel = ev.allDay
                           ? 'Journée entière'
                           : ev.endTime
@@ -711,6 +714,16 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                                 >
                                   {ev.description}
                                 </p>
+                              )}
+                              {creatorFirstName && (
+                                <div
+                                  className={`inline-flex items-center gap-1 text-[10px] font-medium pt-0.5 ${
+                                    wallpaper.isLight ? 'text-slate-500' : 'text-slate-300/80'
+                                  }`}
+                                >
+                                  <User className="w-3 h-3 shrink-0" />
+                                  <span>Par {creatorFirstName}</span>
+                                </div>
                               )}
                             </div>
                           </div>

@@ -267,6 +267,7 @@ export interface CalendarEventItem {
   declined?: boolean;
   customColor?: string;
   recurrence?: EventRecurrence;
+  creator?: string;
   specialKind?: 'holiday' | 'birthday' | 'school' | 'personal' | 'leave';
 }
 
