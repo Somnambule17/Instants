@@ -17,7 +17,7 @@ import { AndroidPhoneCanvas } from './components/AndroidPhoneCanvas';
 import { InspectorPanel } from './components/InspectorPanel';
 import { AndroidProjectModal } from './components/AndroidProjectModal';
 
-const STORAGE_WIDGETS_KEY = 'verrecal_widgets_v2';
+const STORAGE_WIDGETS_KEY = 'verrecal_widgets_v3';
 const STORAGE_PALETTES_KEY = 'verrecal_palettes_v1';
 const STORAGE_WALLPAPER_KEY = 'verrecal_wallpaper_v1';
 const STORAGE_EVENTS_KEY = 'verrecal_custom_events_v1';

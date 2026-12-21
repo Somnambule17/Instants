@@ -17,6 +17,8 @@ import {
   Layers,
   Check,
   Clock,
+  ImagePlus,
+  Crop,
 } from 'lucide-react';
 import {
   BlurPreset,
@@ -31,11 +33,10 @@ import {
   TasksDisplayMode,
   TextAlignMode,
   WallpaperOption,
-  WeekNumberPosition,
-  WeekNumberStyle,
   WeekdayFormat,
   WidgetConfig,
 } from '../types/widgetConfig';
+import { PhotoCropModal } from './PhotoCropModal';
 import {
   BLUR_PRESET_VALUES,
   CALENDAR_SOURCES,
@@ -75,32 +76,38 @@ const AccordionSection: React.FC<{
 }> = ({ title, subtitle, defaultOpen = false, action, children }) => {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="rounded-xl bg-[#141a23] border border-white/[0.07] overflow-hidden transition-colors">
-      <div className="flex items-center justify-between gap-2 px-3.5 py-3">
+    <div className="rounded-2xl bg-gradient-to-b from-[#161d29] to-[#121822] border border-white/[0.08] hover:border-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_8px_24px_-16px_rgba(0,0,0,0.65)] overflow-hidden transition-all duration-200">
+      <div className="flex items-center justify-between gap-2 px-4 py-3.5">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="flex-1 flex items-center justify-between gap-2 text-left min-w-0 group focus-visible:outline-none"
+          className="flex-1 flex items-center justify-between gap-2.5 text-left min-w-0 group focus-visible:outline-none"
         >
           <div className="min-w-0">
             <h3 className="text-[13px] font-semibold text-slate-100 tracking-tight group-hover:text-white transition-colors">
               {title}
             </h3>
             {subtitle && !open && (
-              <p className="text-[11px] text-slate-400 truncate mt-0.5">{subtitle}</p>
+              <p className="text-[11px] text-slate-400/90 truncate mt-0.5">{subtitle}</p>
             )}
           </div>
-          <ChevronDown
-            className={`w-4 h-4 text-slate-400 group-hover:text-slate-200 transition-transform duration-200 shrink-0 ${
-              open ? 'rotate-180 text-slate-200' : ''
+          <span
+            className={`w-6 h-6 rounded-lg flex items-center justify-center transition-all duration-200 shrink-0 ${
+              open
+                ? 'bg-[#7da2d9]/16 text-[#9cc0f2]'
+                : 'bg-white/[0.04] text-slate-400 group-hover:bg-white/[0.08] group-hover:text-slate-200'
             }`}
-          />
+          >
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+            />
+          </span>
         </button>
         {action && <div className="shrink-0">{action}</div>}
       </div>
       {open && (
-        <div className="px-3.5 pb-3.5 pt-1 border-t border-white/[0.06] space-y-3.5">
+        <div className="px-4 pb-4 pt-3 border-t border-white/[0.06] bg-[#0e131b]/40 space-y-3.5">
           {children}
         </div>
       )}
@@ -115,13 +122,14 @@ const SliderRow: React.FC<{
   max: number;
   step?: number;
   unit?: string;
+  formatValue?: (value: number) => string;
   onChange: (value: number) => void;
-}> = ({ label, value, min, max, step = 1, unit = '', onChange }) => (
+}> = ({ label, value, min, max, step = 1, unit = '', formatValue, onChange }) => (
   <div className="space-y-2">
     <div className="flex items-center justify-between text-xs">
       <span className="text-slate-300">{label}</span>
       <span className="font-mono text-[11px] text-slate-100 tabular-nums px-1.5 py-0.5 rounded bg-white/[0.06]">
-        {value}
+        {formatValue ? formatValue(value) : value}
         {unit}
       </span>
     </div>
@@ -259,6 +267,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   const [syncing, setSyncing] = useState(false);
   const [lastSyncText, setLastSyncText] = useState<string>('Synchronisé à l’instant');
   const [justReset, setJustReset] = useState(false);
+  const [cropModalOpen, setCropModalOpen] = useState(false);
 
   const currentSyncInterval = config.sources.syncIntervalMinutes ?? 30;
   const currentSyncLabel =
@@ -357,9 +366,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   ];
 
   return (
-    <aside className="w-full lg:w-[396px] xl:w-[416px] shrink-0 bg-[#0e1218] text-slate-200 border-t lg:border-t-0 lg:border-l border-white/[0.08] flex flex-col min-h-0">
+    <aside className="w-full lg:w-[404px] xl:w-[424px] shrink-0 bg-gradient-to-b from-[#0e131b] via-[#0c1017] to-[#0a0d13] text-slate-200 border-t lg:border-t-0 lg:border-l border-white/[0.08] flex flex-col min-h-0">
       {/* Top header inside dark settings panel */}
-      <div className="px-4 pt-4 pb-3 border-b border-white/[0.07] space-y-3 shrink-0">
+      <div className="px-4 pt-4 pb-3.5 border-b border-white/[0.07] bg-[#0f151e]/80 backdrop-blur-md space-y-3.5 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
             <input
@@ -367,14 +376,14 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               value={config.name}
               onChange={(e) => onChange((prev) => ({ ...prev, name: e.target.value }))}
               aria-label="Nom du widget"
-              className="w-full font-display text-[15px] font-semibold text-white bg-transparent border border-transparent hover:border-white/10 focus:border-[#7da2d9]/60 focus:bg-white/[0.04] focus:outline-none rounded-lg px-2 py-1 -ml-2 transition-colors"
+              className="w-full font-display text-[15px] font-semibold text-white bg-transparent border border-transparent hover:border-white/10 focus:border-[#7da2d9]/60 focus:bg-white/[0.04] focus:outline-none rounded-xl px-2.5 py-1.5 -ml-2 transition-colors"
             />
           </div>
           <button
             type="button"
             onClick={handleReset}
             title="Réinitialiser les réglages"
-            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.07] transition-all active:scale-95 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-300 hover:text-white px-2.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-all active:scale-95 whitespace-nowrap shrink-0"
           >
             {justReset ? (
               <>
@@ -391,7 +400,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         </div>
 
         {/* Sleek dark icon tab bar */}
-        <div className="grid grid-cols-5 gap-1 p-1 bg-[#090c11] border border-white/[0.07] rounded-xl">
+        <div className="grid grid-cols-5 gap-1 p-1 bg-[#080b10] border border-white/[0.08] rounded-2xl shadow-inner">
           {tabs.map(({ id, label, icon: Icon }) => {
             const active = tab === id;
             return (
@@ -399,14 +408,17 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-lg text-[10px] font-medium transition-all duration-150 active:scale-95 ${
+                className={`relative flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[10px] font-medium transition-all duration-150 active:scale-95 ${
                   active
-                    ? 'bg-[#1d2635] text-white shadow-sm ring-1 ring-white/10'
+                    ? 'bg-gradient-to-b from-[#232f42] to-[#1a2433] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_12px_-4px_rgba(0,0,0,0.65)] ring-1 ring-white/10'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#7da2d9]' : 'text-slate-500'}`} />
+                <Icon className={`w-3.5 h-3.5 transition-colors ${active ? 'text-[#8db3ea]' : 'text-slate-500'}`} />
                 <span className="truncate">{label}</span>
+                {active && (
+                  <span className="absolute bottom-1 w-4 h-[2px] rounded-full bg-[#7da2d9]" />
+                )}
               </button>
             );
           })}
@@ -414,13 +426,74 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
       </div>
 
       {/* Scrollable collapsible accordion body */}
-      <div className="flex-1 overflow-y-auto px-3.5 py-3.5 space-y-2.5 inspector-scroll">
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 inspector-scroll">
         {/* TAB 1: LIQUID GLASS */}
         {tab === 'glass' && (
           <>
             <AccordionSection
+              title="Photo d’arrière-plan"
+              subtitle={config.glass.bgImage ? 'Photo personnalisée active' : 'Aucune photo définie'}
+              defaultOpen
+            >
+              {config.glass.bgImage ? (
+                <div className="space-y-3">
+                  <div className="relative h-28 w-full rounded-xl overflow-hidden border border-white/[0.1] bg-[#080b10]">
+                    <img
+                      src={config.glass.bgImage}
+                      alt="Fond du calendrier"
+                      className="w-full h-full object-cover"
+                      style={{ opacity: (config.glass.bgImageOpacity ?? 65) / 100 }}
+                    />
+                  </div>
+                  <SliderRow
+                    label="Opacité de la photo"
+                    value={config.glass.bgImageOpacity ?? 65}
+                    min={10}
+                    max={100}
+                    unit=" %"
+                    onChange={(bgImageOpacity) =>
+                      onChange((p) => ({ ...p, glass: { ...p.glass, bgImageOpacity } }))
+                    }
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCropModalOpen(true)}
+                      className="py-2 px-3 rounded-xl bg-[#7da2d9]/18 hover:bg-[#7da2d9]/28 border border-[#7da2d9]/40 text-xs font-medium text-[#b9d2f7] inline-flex items-center justify-center gap-1.5 transition-all active:scale-95"
+                    >
+                      <Crop className="w-3.5 h-3.5" />
+                      Recadrer
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChange((p) => ({ ...p, glass: { ...p.glass, bgImage: undefined } }))
+                      }
+                      className="py-2 px-3 rounded-xl bg-white/[0.05] hover:bg-rose-500/15 border border-white/[0.08] hover:border-rose-500/35 text-xs font-medium text-slate-300 hover:text-rose-300 inline-flex items-center justify-center gap-1.5 transition-all active:scale-95"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Retirer
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setCropModalOpen(true)}
+                  className="w-full py-4 px-3 rounded-xl border border-dashed border-white/[0.16] bg-[#0a0e15] hover:bg-white/[0.04] hover:border-[#7da2d9]/50 flex flex-col items-center justify-center gap-1.5 text-slate-300 transition-all active:scale-[0.98]"
+                >
+                  <span className="w-9 h-9 rounded-xl bg-[#7da2d9]/15 text-[#8db3ea] flex items-center justify-center">
+                    <ImagePlus className="w-4 h-4" />
+                  </span>
+                  <span className="text-xs font-medium">Choisir & recadrer une photo</span>
+                  <span className="text-[10px] text-slate-500">Ouvre une fenêtre dédiée au cadrage</span>
+                </button>
+              )}
+            </AccordionSection>
+
+            <AccordionSection
               title="Transparence & flou"
-              subtitle={`Opacité ${config.glass.opacity} % · Flou ${config.glass.blurRadius} px`}
+              subtitle={`Opacité ${config.glass.opacity} % · Flou ${config.glass.blurRadius.toFixed(1)} px`}
               defaultOpen
             >
               <SliderRow
@@ -459,7 +532,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 value={config.glass.blurRadius}
                 min={0}
                 max={40}
+                step={0.1}
                 unit=" px"
+                formatValue={(v) => v.toFixed(1)}
                 onChange={(blurRadius) => onChange((p) => ({ ...p, glass: { ...p.glass, blurRadius } }))}
               />
               <SliderRow
@@ -856,7 +931,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               />
             </AccordionSection>
 
-            <AccordionSection title="Semaines & jours particuliers">
+            <AccordionSection title="Jours & événements particuliers">
               <ToggleRow
                 label="Intitulés des jours"
                 checked={config.calendar.weekdays.visible}
@@ -898,46 +973,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     ]}
                   />
                 </>
-              )}
-              <ToggleRow
-                label="Numéros de semaine (ISO 8601)"
-                checked={config.calendar.weekNumbers.enabled}
-                onChange={(enabled) =>
-                  onChange((p) => ({
-                    ...p,
-                    calendar: { ...p.calendar, weekNumbers: { ...p.calendar.weekNumbers, enabled } },
-                  }))
-                }
-              />
-              {config.calendar.weekNumbers.enabled && (
-                <div className="grid grid-cols-2 gap-2">
-                  <SegmentedRow<WeekNumberPosition>
-                    value={config.calendar.weekNumbers.position}
-                    onChange={(position) =>
-                      onChange((p) => ({
-                        ...p,
-                        calendar: { ...p.calendar, weekNumbers: { ...p.calendar.weekNumbers, position } },
-                      }))
-                    }
-                    options={[
-                      { value: 'left', label: 'Gauche' },
-                      { value: 'right', label: 'Droite' },
-                    ]}
-                  />
-                  <SegmentedRow<WeekNumberStyle>
-                    value={config.calendar.weekNumbers.style}
-                    onChange={(style) =>
-                      onChange((p) => ({
-                        ...p,
-                        calendar: { ...p.calendar, weekNumbers: { ...p.calendar.weekNumbers, style } },
-                      }))
-                    }
-                    options={[
-                      { value: 'muted', label: 'Discret' },
-                      { value: 'boxed', label: 'Encadré' },
-                    ]}
-                  />
-                </div>
               )}
               <ToggleRow
                 label="Jours fériés français"
@@ -1649,6 +1684,28 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           </>
         )}
       </div>
+
+      <PhotoCropModal
+        open={cropModalOpen}
+        initialImage={config.glass.bgImage}
+        initialOpacity={config.glass.bgImageOpacity ?? 65}
+        aspectWidth={Math.max(2, config.layout.gridCols) * 66}
+        aspectHeight={Math.max(1, config.layout.gridRows) * 92}
+        cornerRadius={config.glass.cornerRadius}
+        onClose={() => setCropModalOpen(false)}
+        onSave={(dataUrl, opacity) =>
+          onChange((p) => ({
+            ...p,
+            glass: { ...p.glass, bgImage: dataUrl, bgImageOpacity: opacity },
+          }))
+        }
+        onRemove={() =>
+          onChange((p) => ({
+            ...p,
+            glass: { ...p.glass, bgImage: undefined },
+          }))
+        }
+      />
     </aside>
   );
 };

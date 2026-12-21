@@ -2,10 +2,12 @@ package com.verrecal.app.widget
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -13,6 +15,7 @@ import com.verrecal.app.data.CalendarRepository
 import com.verrecal.app.data.DeviceEvent
 import com.verrecal.app.data.FrenchCalendarUtils
 import com.verrecal.app.model.WidgetConfig
+import java.io.File
 import java.time.LocalDate
 import kotlin.math.cos
 import kotlin.math.max
@@ -60,52 +63,91 @@ object GlassWidgetRenderer {
         val cardRect = RectF(outerMargin, outerMargin, w - outerMargin, h - outerMargin)
         val corner = dp(config.glass.cornerRadius)
 
-        // Glass fill (solid or angled gradient)
-        val baseAlpha = (config.glass.opacity / 100f).coerceIn(0f, 1f)
-        val startColor = withAlpha(parseHexColor(config.glass.tintColor, Color.WHITE), baseAlpha)
-        val endColor = withAlpha(
-            parseHexColor(config.glass.tintColorEnd, Color.parseColor("#1e2d44")),
-            baseAlpha * 0.85f
-        )
-
-        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        if (config.glass.colorMode == "gradient") {
-            val rad = Math.toRadians(config.glass.gradientAngle.toDouble())
-            val dx = (cos(rad) * cardRect.width()).toFloat()
-            val dy = (sin(rad) * cardRect.height()).toFloat()
-            fillPaint.shader = LinearGradient(
-                cardRect.centerX() - dx / 2f,
-                cardRect.centerY() - dy / 2f,
-                cardRect.centerX() + dx / 2f,
-                cardRect.centerY() + dy / 2f,
-                startColor,
-                endColor,
-                Shader.TileMode.CLAMP
-            )
-        } else {
-            fillPaint.color = startColor
+        // Optional custom cropped background photo clipped to rounded widget card
+        val bgPath = config.glass.bgImagePath
+        if (!bgPath.isNullOrBlank()) {
+            val bgFile = File(bgPath)
+            if (bgFile.exists()) {
+                runCatching {
+                    BitmapFactory.decodeFile(bgFile.absolutePath)
+                }.getOrNull()?.let { bgBitmap ->
+                    val clipPath = Path().apply {
+                        addRoundRect(cardRect, corner, corner, Path.Direction.CW)
+                    }
+                    canvas.save()
+                    canvas.clipPath(clipPath)
+                    val scale = max(
+                        cardRect.width() / bgBitmap.width.toFloat(),
+                        cardRect.height() / bgBitmap.height.toFloat()
+                    )
+                    val drawW = bgBitmap.width * scale
+                    val drawH = bgBitmap.height * scale
+                    val dest = RectF(
+                        cardRect.centerX() - drawW / 2f,
+                        cardRect.centerY() - drawH / 2f,
+                        cardRect.centerX() + drawW / 2f,
+                        cardRect.centerY() + drawH / 2f
+                    )
+                    val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                        alpha = ((config.glass.bgImageOpacity.coerceIn(0f, 100f) / 100f) * 255).toInt()
+                    }
+                    canvas.drawBitmap(bgBitmap, null, dest, imgPaint)
+                    canvas.restore()
+                    bgBitmap.recycle()
+                }
+            }
         }
-        canvas.drawRoundRect(cardRect, corner, corner, fillPaint)
 
-        // Specular reflection overlay
-        if (config.glass.reflectionEnabled && config.glass.reflectionIntensity > 0f) {
-            val reflAlpha = (config.glass.reflectionIntensity / 100f) * 0.34f
-            val reflPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(
-                    cardRect.left,
-                    cardRect.top,
-                    cardRect.right,
-                    cardRect.bottom,
-                    intArrayOf(
-                        withAlpha(Color.WHITE, reflAlpha),
-                        Color.TRANSPARENT,
-                        withAlpha(Color.WHITE, reflAlpha * 0.32f)
-                    ),
-                    floatArrayOf(0f, 0.45f, 1f),
+        // Glass fill (solid or angled gradient) & specular reflection — smooth ramp from 0px (totally transparent) to 12px+
+        if (config.glass.blurRadius > 0f) {
+            val t = (config.glass.blurRadius / 12f).coerceIn(0f, 1f)
+            val smoothGlassFactor = t * t * (3f - 2f * t)
+            val baseAlpha = (config.glass.opacity / 100f).coerceIn(0f, 1f) * smoothGlassFactor
+            val startColor = withAlpha(parseHexColor(config.glass.tintColor, Color.WHITE), baseAlpha)
+            val endColor = withAlpha(
+                parseHexColor(config.glass.tintColorEnd, Color.parseColor("#1e2d44")),
+                baseAlpha * 0.85f
+            )
+
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+            if (config.glass.colorMode == "gradient") {
+                val rad = Math.toRadians(config.glass.gradientAngle.toDouble())
+                val dx = (cos(rad) * cardRect.width()).toFloat()
+                val dy = (sin(rad) * cardRect.height()).toFloat()
+                fillPaint.shader = LinearGradient(
+                    cardRect.centerX() - dx / 2f,
+                    cardRect.centerY() - dy / 2f,
+                    cardRect.centerX() + dx / 2f,
+                    cardRect.centerY() + dy / 2f,
+                    startColor,
+                    endColor,
                     Shader.TileMode.CLAMP
                 )
+            } else {
+                fillPaint.color = startColor
             }
-            canvas.drawRoundRect(cardRect, corner, corner, reflPaint)
+            canvas.drawRoundRect(cardRect, corner, corner, fillPaint)
+
+            // Specular reflection overlay
+            if (config.glass.reflectionEnabled && config.glass.reflectionIntensity > 0f) {
+                val reflAlpha = (config.glass.reflectionIntensity / 100f) * 0.34f * smoothGlassFactor
+                val reflPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = LinearGradient(
+                        cardRect.left,
+                        cardRect.top,
+                        cardRect.right,
+                        cardRect.bottom,
+                        intArrayOf(
+                            withAlpha(Color.WHITE, reflAlpha),
+                            Color.TRANSPARENT,
+                            withAlpha(Color.WHITE, reflAlpha * 0.32f)
+                        ),
+                        floatArrayOf(0f, 0.45f, 1f),
+                        Shader.TileMode.CLAMP
+                    )
+                }
+                canvas.drawRoundRect(cardRect, corner, corner, reflPaint)
+            }
         }
 
         // Border / iridescent Liquid Glass rim
@@ -299,13 +341,11 @@ object GlassWidgetRenderer {
                 val dayEvs = eventsByDay[d].orEmpty()
 
                 if (isToday) {
-                    val radius = min(dayColW, cellH) * 0.42f * (config.calendar.today.sizeScale / 100f)
-                    if (config.calendar.today.shape == "circle") {
-                        canvas.drawCircle(cx, rowCenterY, radius, todayBgPaint)
-                    } else {
-                        val box = RectF(cx - radius, rowCenterY - radius, cx + radius, rowCenterY + radius)
-                        canvas.drawRoundRect(box, dp(config.calendar.dates.cornerRadius), dp(config.calendar.dates.cornerRadius), todayBgPaint)
-                    }
+                    val radius = min(
+                        min(dayColW, cellH) * 0.36f,
+                        dp(config.calendar.dates.fontSize) * 0.92f
+                    ) * (config.calendar.today.sizeScale / 100f)
+                    canvas.drawCircle(cx, rowCenterY, radius, todayBgPaint)
                 }
 
                 datePaint.color = when {

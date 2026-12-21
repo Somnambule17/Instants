@@ -185,9 +185,21 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
     return sourceMap.get(ev.calendarId)?.color || '#60a5fa';
   };
 
-  const glassBackground = computeGlassBackground(glass);
-  const glassShadow = computeGlassShadow(glass);
-  const blurValue = glass.blurRadius > 0 ? `blur(${glass.blurRadius}px) saturate(${115 + glass.tintIntensity * 0.45}%)` : 'none';
+  const blurNorm = Math.min(1, Math.max(0, glass.blurRadius / 12));
+  const smoothGlassFactor = blurNorm * blurNorm * (3 - 2 * blurNorm);
+  const isFullyTransparent = glass.blurRadius <= 0;
+  const effectiveGlass = isFullyTransparent
+    ? glass
+    : {
+        ...glass,
+        opacity: glass.opacity * smoothGlassFactor,
+        shadowIntensity: glass.shadowIntensity * smoothGlassFactor,
+      };
+  const glassBackground = isFullyTransparent ? 'transparent' : computeGlassBackground(effectiveGlass);
+  const glassShadow = isFullyTransparent ? 'none' : computeGlassShadow(effectiveGlass);
+  const blurValue = isFullyTransparent
+    ? 'none'
+    : `blur(${glass.blurRadius.toFixed(2)}px) saturate(${100 + smoothGlassFactor * (15 + glass.tintIntensity * 0.45)}%)`;
 
   const padTop = layout.spacing.paddingTop;
   const padRight = layout.spacing.paddingRight;
@@ -344,22 +356,23 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
     const holidayEvent = dayEvents.find((e) => e.specialKind === 'holiday');
     const inSchoolHoliday = calendar.specialDays.showSchoolHolidays && isFrenchSchoolHoliday(date);
 
-    const shapeRadius =
-      isToday && calendar.today.enabled
-        ? getShapeRadius(calendar.today.shape, calendar.dates.cornerRadius)
-        : getShapeRadius(calendar.dates.shape, calendar.dates.cornerRadius);
+    const showTodayBadge = isToday && calendar.today.enabled;
+    const displayFontSize = isCompactWidth
+      ? Math.max(9, calendar.dates.fontSize - 1.5)
+      : calendar.dates.fontSize;
+    const todayCircleSize = Math.round(displayFontSize * 1.85);
+
+    const shapeRadius = getShapeRadius(calendar.dates.shape, calendar.dates.cornerRadius);
 
     let bgColor = calendar.dates.bgColor;
     if (isWeekend && calendar.dates.weekendBgColor) bgColor = calendar.dates.weekendBgColor;
     if (inSchoolHoliday) bgColor = hexToRgba(calendar.specialDays.schoolHolidayColor, 0.14);
     if (hasEvents && calendar.dates.eventDayBgColor) bgColor = calendar.dates.eventDayBgColor;
     if (isSelected) bgColor = hexToRgba('#ffffff', 0.18);
-    if (isToday && calendar.today.enabled) bgColor = calendar.today.bgColor;
 
     let textColor = isCurrentMonth ? calendar.dates.textColor : calendar.colors.outOfMonthColor;
     if (isWeekend && isCurrentMonth) textColor = calendar.dates.weekendTextColor;
     if (holidayEvent && isCurrentMonth) textColor = calendar.specialDays.frenchHolidayColor;
-    if (isToday && calendar.today.enabled) textColor = calendar.today.textColor;
 
     let border = '1px solid transparent';
     if (calendar.dates.borderEnabled) {
@@ -368,20 +381,21 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
     if (hasEvents && calendar.dates.eventDayBorderEnabled) {
       border = `1px solid ${calendar.dates.eventDayBorderColor}`;
     }
-    if (isToday && calendar.today.enabled && calendar.today.borderEnabled) {
-      border = `${calendar.today.borderWidth}px solid ${calendar.today.borderColor}`;
-    }
     if (isSelected) {
       border = `1px solid ${hexToRgba(calendar.colors.headerColor, 0.5)}`;
     }
 
     const todayGlow =
-      isToday && calendar.today.enabled && calendar.today.glowEnabled
+      showTodayBadge && calendar.today.glowEnabled
         ? `0 0 ${6 + calendar.today.glowIntensity * 0.22}px ${hexToRgba(calendar.today.bgColor, (calendar.today.glowIntensity / 100) * 0.72)}`
         : undefined;
 
-    const scaleStyle =
-      isToday && calendar.today.enabled ? `scale(${calendar.today.sizeScale / 100})` : undefined;
+    const todayBorder =
+      showTodayBadge && calendar.today.borderEnabled
+        ? `${calendar.today.borderWidth}px solid ${calendar.today.borderColor}`
+        : undefined;
+
+    const scaleStyle = showTodayBadge ? `scale(${calendar.today.sizeScale / 100})` : undefined;
 
     const cellHeight = isWeekStrip ? Math.max(40, layout.spacing.rowHeight + 12) : layout.spacing.rowHeight;
     const shownIndicators = dayEvents.slice(0, calendar.indicators.maxPerDay);
@@ -403,8 +417,6 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
           backgroundColor: bgColor,
           color: textColor,
           border,
-          boxShadow: todayGlow,
-          transform: scaleStyle,
           minWidth: 0,
         }}
         title={holidayEvent ? `${date.getDate()} — ${holidayEvent.title}` : undefined}
@@ -428,9 +440,21 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
 
         {/* Day number */}
         <span
-          className="leading-none tabular-nums font-medium"
+          className="inline-flex items-center justify-center leading-none tabular-nums font-medium transition-transform duration-150 shrink-0"
           style={{
-            fontSize: isCompactWidth ? Math.max(9, calendar.dates.fontSize - 1.5) : calendar.dates.fontSize,
+            fontSize: displayFontSize,
+            ...(showTodayBadge
+              ? {
+                  width: todayCircleSize,
+                  height: todayCircleSize,
+                  borderRadius: 9999,
+                  backgroundColor: calendar.today.bgColor,
+                  color: calendar.today.textColor,
+                  border: todayBorder,
+                  boxShadow: todayGlow,
+                  transform: scaleStyle,
+                }
+              : {}),
           }}
         >
           {date.getDate()}
@@ -852,13 +876,26 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
             gap: layout.spacing.elementGap,
           }}
         >
+          {/* Optional custom cropped background photo */}
+          {glass.bgImage && (
+            <img
+              src={glass.bgImage}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover"
+              style={{
+                opacity: (glass.bgImageOpacity ?? 65) / 100,
+              }}
+            />
+          )}
+
           {/* Specular Liquid Glass reflection sheen */}
-          {glass.reflectionEnabled && glass.reflectionIntensity > 0 && (
+          {!isFullyTransparent && glass.reflectionEnabled && glass.reflectionIntensity > 0 && (
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0"
               style={{
-                background: `linear-gradient(${glass.reflectionAngle}deg, ${hexToRgba('#ffffff', (glass.reflectionIntensity / 100) * 0.34)} 0%, ${hexToRgba('#ffffff', (glass.reflectionIntensity / 100) * 0.08)} 28%, transparent 55%, ${hexToRgba('#ffffff', (glass.reflectionIntensity / 100) * 0.12)} 100%)`,
+                background: `linear-gradient(${glass.reflectionAngle}deg, ${hexToRgba('#ffffff', (glass.reflectionIntensity / 100) * 0.34 * smoothGlassFactor)} 0%, ${hexToRgba('#ffffff', (glass.reflectionIntensity / 100) * 0.08 * smoothGlassFactor)} 28%, transparent 55%, ${hexToRgba('#ffffff', (glass.reflectionIntensity / 100) * 0.12 * smoothGlassFactor)} 100%)`,
               }}
             />
           )}

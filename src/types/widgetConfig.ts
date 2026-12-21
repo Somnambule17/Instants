@@ -54,6 +54,8 @@ export interface GlassConfig {
   reflectionEnabled: boolean;
   reflectionIntensity: number; // 0-100
   reflectionAngle: number; // 0-360 deg
+  bgImage?: string; // Cropped data URL
+  bgImageOpacity?: number; // 0-100
 }
 
 export interface DateAppearanceConfig {

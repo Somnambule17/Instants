@@ -40,7 +40,9 @@ data class GlassConfig(
     val shadowPosition: String = "both",
     val reflectionEnabled: Boolean = true,
     val reflectionIntensity: Float = 42f,
-    val reflectionAngle: Float = 130f
+    val reflectionAngle: Float = 130f,
+    val bgImagePath: String? = null,
+    val bgImageOpacity: Float = 65f
 )
 
 @Serializable
@@ -102,7 +104,7 @@ data class CalendarColorsConfig(
 
 @Serializable
 data class WeekNumbersConfig(
-    val enabled: Boolean = true,
+    val enabled: Boolean = false,
     val position: String = "left",
     val fontSize: Float = 9f,
     val color: String = "#9ecbd5e1",
@@ -115,7 +117,7 @@ data class SpecialDaysConfig(
     val frenchHolidayColor: String = "#fb7185",
     val showBirthdays: Boolean = true,
     val birthdayColor: String = "#f472b6",
-    val showSchoolHolidays: Boolean = true,
+    val showSchoolHolidays: Boolean = false,
     val schoolHolidayColor: String = "#fbbf24",
     val showPersonalDates: Boolean = true,
     val personalDateColor: String = "#60a5fa",
@@ -152,15 +154,15 @@ data class CalendarConfig(
 
 @Serializable
 data class SpacingConfig(
-    val outerMargin: Float = 6f,
+    val outerMargin: Float = 0f,
     val paddingLinked: Boolean = true,
-    val paddingTop: Float = 14f,
-    val paddingRight: Float = 14f,
-    val paddingBottom: Float = 14f,
-    val paddingLeft: Float = 14f,
-    val elementGap: Float = 10f,
-    val weekColWidth: Float = 24f,
-    val rowHeight: Float = 30f,
+    val paddingTop: Float = 4f,
+    val paddingRight: Float = 4f,
+    val paddingBottom: Float = 4f,
+    val paddingLeft: Float = 4f,
+    val elementGap: Float = 2f,
+    val weekColWidth: Float = 18f,
+    val rowHeight: Float = 52f,
     val launcherPaddingCompensate: Boolean = true
 )
 
