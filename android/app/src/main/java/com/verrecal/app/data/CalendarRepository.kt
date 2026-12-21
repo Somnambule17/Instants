@@ -2,6 +2,7 @@ package com.verrecal.app.data
 
 import android.Manifest
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
@@ -9,9 +10,12 @@ import androidx.core.content.ContextCompat
 import com.verrecal.app.model.SourcesConfig
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.TimeZone
 
 data class DeviceCalendar(
     val id: String,
@@ -29,7 +33,9 @@ data class DeviceEvent(
     val color: Int,
     val location: String?,
     val endTime: LocalTime? = null,
-    val description: String? = null
+    val description: String? = null,
+    val calendarId: Long = 0L,
+    val rrule: String? = null
 )
 
 object CalendarRepository {
@@ -39,6 +45,58 @@ object CalendarRepository {
             context,
             Manifest.permission.READ_CALENDAR
         ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun hasWriteCalendarPermission(context: Context): Boolean {
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.WRITE_CALENDAR
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun queryWritableCalendars(context: Context): List<DeviceCalendar> {
+        if (!hasCalendarPermission(context)) return emptyList()
+
+        val projection = arrayOf(
+            CalendarContract.Calendars._ID,
+            CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+            CalendarContract.Calendars.ACCOUNT_NAME,
+            CalendarContract.Calendars.CALENDAR_COLOR,
+            CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL
+        )
+        val selection =
+            "${CalendarContract.Calendars.VISIBLE} = 1 AND ${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= ?"
+        val selectionArgs = arrayOf(CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR.toString())
+        val result = mutableListOf<DeviceCalendar>()
+
+        runCatching {
+            context.contentResolver.query(
+                CalendarContract.Calendars.CONTENT_URI,
+                projection,
+                selection,
+                selectionArgs,
+                "${CalendarContract.Calendars.IS_PRIMARY} DESC, ${CalendarContract.Calendars.CALENDAR_DISPLAY_NAME} ASC"
+            )?.use { cursor ->
+                val idIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars._ID)
+                val nameIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME)
+                val accountIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.ACCOUNT_NAME)
+                val colorIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_COLOR)
+
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(nameIdx)?.takeIf { it.isNotBlank() } ?: "Calendrier"
+                    val account = cursor.getString(accountIdx) ?: ""
+                    result.add(
+                        DeviceCalendar(
+                            id = cursor.getLong(idIdx).toString(),
+                            name = name,
+                            account = account,
+                            color = cursor.getInt(colorIdx)
+                        )
+                    )
+                }
+            }
+        }
+        return result
     }
 
     fun queryCalendars(context: Context): List<DeviceCalendar> {
@@ -108,7 +166,8 @@ object CalendarRepository {
             CalendarContract.Instances.ALL_DAY,
             CalendarContract.Instances.DISPLAY_COLOR,
             CalendarContract.Instances.EVENT_LOCATION,
-            CalendarContract.Instances.DESCRIPTION
+            CalendarContract.Instances.DESCRIPTION,
+            CalendarContract.Instances.RRULE
         )
 
         val enabledIds = sources.enabledCalendarIds.toSet()
@@ -132,18 +191,18 @@ object CalendarRepository {
                 val colorIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.DISPLAY_COLOR)
                 val locIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_LOCATION)
                 val descIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.DESCRIPTION)
+                val rruleIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.RRULE)
 
                 while (cursor.moveToNext()) {
-                    if (enabledIds.isNotEmpty()) {
-                        val calId = cursor.getLong(calIdIdx).toString()
-                        if (calId !in enabledIds) continue
-                    }
+                    val calIdLong = cursor.getLong(calIdIdx)
+                    if (enabledIds.isNotEmpty() && calIdLong.toString() !in enabledIds) continue
                     val allDay = cursor.getInt(allDayIdx) == 1
                     if (!sources.showAllDay && allDay) continue
 
                     val title = cursor.getString(titleIdx) ?: "(Sans titre)"
                     val loc = cursor.getString(locIdx)
                     val desc = cursor.getString(descIdx)
+                    val rrule = cursor.getString(rruleIdx)
                     if (keyword.isNotEmpty() &&
                         !title.lowercase().contains(keyword) &&
                         !(loc ?: "").lowercase().contains(keyword)
@@ -153,8 +212,16 @@ object CalendarRepository {
 
                     val beginMs = cursor.getLong(beginIdx)
                     val endMs = cursor.getLong(endIdx)
-                    val zdt = Instant.ofEpochMilli(beginMs).atZone(zone)
-                    val endZdt = if (endMs > beginMs) Instant.ofEpochMilli(endMs).atZone(zone) else null
+                    val zdt = if (allDay) {
+                        Instant.ofEpochMilli(beginMs).atZone(ZoneOffset.UTC)
+                    } else {
+                        Instant.ofEpochMilli(beginMs).atZone(zone)
+                    }
+                    val endZdt = if (!allDay && endMs > beginMs) {
+                        Instant.ofEpochMilli(endMs).atZone(zone)
+                    } else {
+                        null
+                    }
                     result.add(
                         DeviceEvent(
                             id = cursor.getLong(idIdx),
@@ -164,8 +231,10 @@ object CalendarRepository {
                             allDay = allDay,
                             color = cursor.getInt(colorIdx),
                             location = loc,
-                            endTime = if (allDay) null else endZdt?.toLocalTime(),
-                            description = desc
+                            endTime = endZdt?.toLocalTime(),
+                            description = desc,
+                            calendarId = calIdLong,
+                            rrule = rrule
                         )
                     )
                 }
@@ -173,6 +242,129 @@ object CalendarRepository {
         }
 
         return result
+    }
+
+    private fun buildEventValues(
+        calendarId: Long,
+        title: String,
+        date: LocalDate,
+        allDay: Boolean,
+        startTime: LocalTime,
+        endTime: LocalTime,
+        location: String?,
+        description: String?,
+        color: Int?,
+        rrule: String?
+    ): ContentValues {
+        val zone = ZoneId.systemDefault()
+        val startMs: Long
+        val endMs: Long
+        val tzId: String
+
+        if (allDay) {
+            // Android CalendarContract expects UTC midnight for all-day events
+            startMs = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            endMs = date.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            tzId = "UTC"
+        } else {
+            val startDt = LocalDateTime.of(date, startTime)
+            val endDt = if (endTime.isAfter(startTime)) {
+                LocalDateTime.of(date, endTime)
+            } else {
+                startDt.plusHours(1)
+            }
+            startMs = startDt.atZone(zone).toInstant().toEpochMilli()
+            endMs = endDt.atZone(zone).toInstant().toEpochMilli()
+            tzId = TimeZone.getDefault().id
+        }
+
+        return ContentValues().apply {
+            put(CalendarContract.Events.CALENDAR_ID, calendarId)
+            put(CalendarContract.Events.TITLE, title.trim())
+            put(CalendarContract.Events.DTSTART, startMs)
+            put(CalendarContract.Events.DTEND, endMs)
+            put(CalendarContract.Events.ALL_DAY, if (allDay) 1 else 0)
+            put(CalendarContract.Events.EVENT_TIMEZONE, tzId)
+            put(CalendarContract.Events.EVENT_LOCATION, location?.trim().orEmpty())
+            put(CalendarContract.Events.DESCRIPTION, description?.trim().orEmpty())
+            if (color != null && color != 0) {
+                put(CalendarContract.Events.EVENT_COLOR, color)
+            }
+            if (!rrule.isNullOrBlank()) {
+                put(CalendarContract.Events.RRULE, rrule)
+            } else {
+                putNull(CalendarContract.Events.RRULE)
+            }
+        }
+    }
+
+    fun insertEvent(
+        context: Context,
+        calendarId: Long,
+        title: String,
+        date: LocalDate,
+        allDay: Boolean,
+        startTime: LocalTime,
+        endTime: LocalTime,
+        location: String?,
+        description: String?,
+        color: Int?,
+        rrule: String?,
+        reminderMinutes: List<Int>
+    ): Long? {
+        if (!hasWriteCalendarPermission(context)) return null
+        val values = buildEventValues(
+            calendarId, title, date, allDay, startTime, endTime, location, description, color, rrule
+        )
+        return runCatching {
+            val uri = context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)
+            val eventId = uri?.lastPathSegment?.toLongOrNull()
+            if (eventId != null && reminderMinutes.isNotEmpty()) {
+                reminderMinutes.distinct().forEach { mins ->
+                    val remValues = ContentValues().apply {
+                        put(CalendarContract.Reminders.EVENT_ID, eventId)
+                        put(CalendarContract.Reminders.MINUTES, mins.coerceAtLeast(0))
+                        put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)
+                    }
+                    runCatching {
+                        context.contentResolver.insert(CalendarContract.Reminders.CONTENT_URI, remValues)
+                    }
+                }
+            }
+            eventId
+        }.getOrNull()
+    }
+
+    fun updateEvent(
+        context: Context,
+        eventId: Long,
+        calendarId: Long,
+        title: String,
+        date: LocalDate,
+        allDay: Boolean,
+        startTime: LocalTime,
+        endTime: LocalTime,
+        location: String?,
+        description: String?,
+        color: Int?,
+        rrule: String?
+    ): Boolean {
+        if (!hasWriteCalendarPermission(context)) return false
+        val values = buildEventValues(
+            calendarId, title, date, allDay, startTime, endTime, location, description, color, rrule
+        )
+        return runCatching {
+            val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
+            context.contentResolver.update(uri, values, null, null) > 0
+        }.getOrDefault(false)
+    }
+
+    fun deleteEvent(context: Context, eventId: Long): Boolean {
+        if (!hasWriteCalendarPermission(context)) return false
+        return runCatching {
+            val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
+            context.contentResolver.delete(uri, null, null) > 0
+        }.getOrDefault(false)
     }
 
     fun formatTime(time: LocalTime?, format: String): String {

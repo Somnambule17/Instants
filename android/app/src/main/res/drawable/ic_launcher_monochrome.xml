@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Calendar outer rounded outline -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M40,31 H68 A11,11 0 0,1 79,42 V68 A11,11 0 0,1 68,79 H40 A11,11 0 0,1 29,68 V42 A11,11 0 0,1 40,31 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.5" />
+
+    <!-- Header bar divider -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M29,43 H79 V46.5 H29 Z" />
+
+    <!-- Binding rings -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M42,26 A2.4,2.4 0 0,1 44.4,28.4 V34 A2.4,2.4 0 0,1 39.6,34 V28.4 A2.4,2.4 0 0,1 42,26 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M66,26 A2.4,2.4 0 0,1 68.4,28.4 V34 A2.4,2.4 0 0,1 63.6,34 V28.4 A2.4,2.4 0 0,1 66,26 Z" />
+
+    <!-- Subtle grid dots -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M40,54m-2.4,0a2.4,2.4 0 1,0 4.8,0a2.4,2.4 0 1,0 -4.8,0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,54m-2.4,0a2.4,2.4 0 1,0 4.8,0a2.4,2.4 0 1,0 -4.8,0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M68,54m-2.4,0a2.4,2.4 0 1,0 4.8,0a2.4,2.4 0 1,0 -4.8,0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M40,66m-2.4,0a2.4,2.4 0 1,0 4.8,0a2.4,2.4 0 1,0 -4.8,0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M59,66m-4.6,0a4.6,4.6 0 1,0 9.2,0a4.6,4.6 0 1,0 -9.2,0" />
+
+</vector>

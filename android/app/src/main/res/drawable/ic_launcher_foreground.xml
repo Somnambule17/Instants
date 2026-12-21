@@ -1,18 +1,187 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Soft contact drop shadow under floating glass card -->
     <path
-        android:fillColor="#33DCE8F8"
-        android:strokeColor="#DCE8F8"
-        android:strokeWidth="3"
-        android:pathData="M34,26h40c6.6,0 12,5.4 12,12v32c0,6.6 -5.4,12 -12,12h-40c-6.6,0 -12,-5.4 -12,-12v-32c0,-6.6 5.4,-12 12,-12z" />
+        android:fillColor="#4D020617"
+        android:pathData="M41,36 H67 A11,11 0 0,1 78,47 V72 A11,11 0 0,1 67,83 H41 A11,11 0 0,1 30,72 V47 A11,11 0 0,1 41,36 Z" />
+
+    <!-- Subtle secondary stacked glass sheet peeking above -->
     <path
-        android:fillColor="#DCE8F8"
-        android:pathData="M34,40h40v4h-40z" />
+        android:pathData="M42,27 H66 A9,9 0 0,1 75,36 V40 H33 V36 A9,9 0 0,1 42,27 Z"
+        android:strokeWidth="1.0"
+        android:strokeColor="#40FFFFFF">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="75"
+                android:endY="40"
+                android:startX="33"
+                android:startY="27"
+                android:type="linear">
+                <item android:color="#42DCE8F8" android:offset="0.0" />
+                <item android:color="#1893C5FD" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Main Liquid Glass calendar card body -->
     <path
-        android:fillColor="#E2A384"
-        android:pathData="M54,54m-7,0a7,7 0 1,0 14,0a7,7 0 1,0 -14,0" />
+        android:pathData="M40,31 H68 A11,11 0 0,1 79,42 V68 A11,11 0 0,1 68,79 H40 A11,11 0 0,1 29,68 V42 A11,11 0 0,1 40,31 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="79"
+                android:endY="79"
+                android:startX="29"
+                android:startY="31"
+                android:type="linear">
+                <item android:color="#66FFFFFF" android:offset="0.0" />
+                <item android:color="#38DCE8F8" android:offset="0.45" />
+                <item android:color="#261E3A5F" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Frosted top calendar header band -->
+    <path
+        android:pathData="M40,31 H68 A11,11 0 0,1 79,42 V44.5 H29 V42 A11,11 0 0,1 40,31 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="79"
+                android:endY="44.5"
+                android:startX="29"
+                android:startY="31"
+                android:type="linear">
+                <item android:color="#6EFFFFFF" android:offset="0.0" />
+                <item android:color="#3893C5FD" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Thin luminous divider line under header -->
+    <path
+        android:fillColor="#4DFFFFFF"
+        android:pathData="M29,44.2 H79 V45.2 H29 Z" />
+
+    <!-- Specular diagonal Liquid Glass reflection sheen -->
+    <path
+        android:pathData="M40,31 H59 L35,70 Q29.8,67 29,60 V42 A11,11 0 0,1 40,31 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="52"
+                android:endY="64"
+                android:startX="30"
+                android:startY="31"
+                android:type="linear">
+                <item android:color="#38FFFFFF" android:offset="0.0" />
+                <item android:color="#00FFFFFF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Minimal calendar grid dots (Row 1) -->
+    <path android:fillColor="#99FFFFFF" android:pathData="M39,52.5m-2.5,0a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0" />
+    <path android:fillColor="#B3FFFFFF" android:pathData="M49,52.5m-2.5,0a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0" />
+    <path android:fillColor="#FF7DD3FC" android:pathData="M59,52.5m-2.5,0a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0" />
+    <path android:fillColor="#88FFFFFF" android:pathData="M69,52.5m-2.5,0a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0" />
+
+    <!-- Minimal calendar grid dots (Row 2) -->
+    <path android:fillColor="#80FFFFFF" android:pathData="M39,61.5m-2.5,0a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0" />
+    <path android:fillColor="#B8FFFFFF" android:pathData="M49,61.5m-2.5,0a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0" />
+    <path android:fillColor="#80FFFFFF" android:pathData="M69,61.5m-2.5,0a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0" />
+
+    <!-- Highlighted "today" indicator glow halo -->
+    <path android:pathData="M59,61.5m-7.6,0a7.6,7.6 0 1,0 15.2,0a7.6,7.6 0 1,0 -15.2,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="59"
+                android:centerY="61.5"
+                android:gradientRadius="7.6"
+                android:type="radial">
+                <item android:color="#88E2A384" android:offset="0.0" />
+                <item android:color="#00E2A384" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Highlighted "today" warm terracotta circle -->
+    <path android:pathData="M59,61.5m-4.8,0a4.8,4.8 0 1,0 9.6,0a4.8,4.8 0 1,0 -9.6,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="63.8"
+                android:endY="66.3"
+                android:startX="54.2"
+                android:startY="56.7"
+                android:type="linear">
+                <item android:color="#FFF7C8AE" android:offset="0.0" />
+                <item android:color="#FFE2A384" android:offset="0.55" />
+                <item android:color="#FFC97E5E" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Minimal calendar grid dots (Row 3) -->
+    <path android:fillColor="#66FFFFFF" android:pathData="M39,70.5m-2.5,0a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0" />
+    <path android:fillColor="#FFF9A8D4" android:pathData="M49,70.5m-2.5,0a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0" />
+    <path android:fillColor="#88FFFFFF" android:pathData="M59,70.5m-2.5,0a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0" />
+    <path android:fillColor="#55FFFFFF" android:pathData="M69,70.5m-2.5,0a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0" />
+
+    <!-- Iridescent Liquid Glass rim stroke around main card -->
+    <path
+        android:pathData="M40,31 H68 A11,11 0 0,1 79,42 V68 A11,11 0 0,1 68,79 H40 A11,11 0 0,1 29,68 V42 A11,11 0 0,1 40,31 Z"
+        android:strokeWidth="2.0">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="79"
+                android:endY="79"
+                android:startX="29"
+                android:startY="31"
+                android:type="linear">
+                <item android:color="#FFA5F3FC" android:offset="0.0" />
+                <item android:color="#FFF9A8D4" android:offset="0.38" />
+                <item android:color="#FFFDE68A" android:offset="0.72" />
+                <item android:color="#FF93C5FD" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Twin sleek frosted binding rings along top edge -->
+    <path
+        android:pathData="M42,26 A2.3,2.3 0 0,1 44.3,28.3 V33.8 A2.3,2.3 0 0,1 39.7,33.8 V28.3 A2.3,2.3 0 0,1 42,26 Z"
+        android:strokeColor="#66FFFFFF"
+        android:strokeWidth="0.9">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="42"
+                android:endY="36"
+                android:startX="42"
+                android:startY="26"
+                android:type="linear">
+                <item android:color="#FFFFFFFF" android:offset="0.0" />
+                <item android:color="#FFDCE8F8" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <path
+        android:pathData="M66,26 A2.3,2.3 0 0,1 68.3,28.3 V33.8 A2.3,2.3 0 0,1 63.7,33.8 V28.3 A2.3,2.3 0 0,1 66,26 Z"
+        android:strokeColor="#66FFFFFF"
+        android:strokeWidth="0.9">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="66"
+                android:endY="36"
+                android:startX="66"
+                android:startY="26"
+                android:type="linear">
+                <item android:color="#FFFFFFFF" android:offset="0.0" />
+                <item android:color="#FFDCE8F8" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
 </vector>
