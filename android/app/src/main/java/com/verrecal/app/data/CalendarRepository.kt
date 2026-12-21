@@ -27,7 +27,9 @@ data class DeviceEvent(
     val startTime: LocalTime?,
     val allDay: Boolean,
     val color: Int,
-    val location: String?
+    val location: String?,
+    val endTime: LocalTime? = null,
+    val description: String? = null
 )
 
 object CalendarRepository {
@@ -102,9 +104,11 @@ object CalendarRepository {
             CalendarContract.Instances.CALENDAR_ID,
             CalendarContract.Instances.TITLE,
             CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.END,
             CalendarContract.Instances.ALL_DAY,
             CalendarContract.Instances.DISPLAY_COLOR,
-            CalendarContract.Instances.EVENT_LOCATION
+            CalendarContract.Instances.EVENT_LOCATION,
+            CalendarContract.Instances.DESCRIPTION
         )
 
         val enabledIds = sources.enabledCalendarIds.toSet()
@@ -123,9 +127,11 @@ object CalendarRepository {
                 val calIdIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.CALENDAR_ID)
                 val titleIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.TITLE)
                 val beginIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.BEGIN)
+                val endIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.END)
                 val allDayIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.ALL_DAY)
                 val colorIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.DISPLAY_COLOR)
                 val locIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_LOCATION)
+                val descIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.DESCRIPTION)
 
                 while (cursor.moveToNext()) {
                     if (enabledIds.isNotEmpty()) {
@@ -137,6 +143,7 @@ object CalendarRepository {
 
                     val title = cursor.getString(titleIdx) ?: "(Sans titre)"
                     val loc = cursor.getString(locIdx)
+                    val desc = cursor.getString(descIdx)
                     if (keyword.isNotEmpty() &&
                         !title.lowercase().contains(keyword) &&
                         !(loc ?: "").lowercase().contains(keyword)
@@ -145,7 +152,9 @@ object CalendarRepository {
                     }
 
                     val beginMs = cursor.getLong(beginIdx)
+                    val endMs = cursor.getLong(endIdx)
                     val zdt = Instant.ofEpochMilli(beginMs).atZone(zone)
+                    val endZdt = if (endMs > beginMs) Instant.ofEpochMilli(endMs).atZone(zone) else null
                     result.add(
                         DeviceEvent(
                             id = cursor.getLong(idIdx),
@@ -154,7 +163,9 @@ object CalendarRepository {
                             startTime = if (allDay) null else zdt.toLocalTime(),
                             allDay = allDay,
                             color = cursor.getInt(colorIdx),
-                            location = loc
+                            location = loc,
+                            endTime = if (allDay) null else endZdt?.toLocalTime(),
+                            description = desc
                         )
                     )
                 }
