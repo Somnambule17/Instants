@@ -2,13 +2,16 @@ package com.verrecal.app
 
 import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -75,10 +78,10 @@ import com.verrecal.app.data.CalendarRepository
 import com.verrecal.app.data.ConfigStore
 import com.verrecal.app.widget.CalendarWidgetProvider
 import com.verrecal.app.widget.GlassWidgetRenderer
+import com.verrecal.app.widget.NotificationScheduler
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.max
-import kotlin.math.min
 
 private val VerreCalDarkScheme = darkColorScheme(
     primary = Color(0xFF7DA2D9),
@@ -100,6 +103,19 @@ private val SYNC_OPTIONS = listOf(
     360 to "6 heures",
     -1 to "Manuelle"
 )
+
+private val NOTIFICATION_OFFSETS = listOf(
+    0 to "À l’heure",
+    5 to "5 min",
+    15 to "15 min",
+    30 to "30 min",
+    60 to "1 heure",
+    120 to "2 heures",
+    1440 to "1 jour",
+    2880 to "2 jours"
+)
+
+private val ALL_DAY_NOTIFY_HOURS = listOf(8, 9, 10, 18)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -197,6 +213,28 @@ private fun VerreCalEditorScreen() {
     ) { granted ->
         hasPermission = granted
         CalendarWidgetProvider.updateAllWidgets(context)
+        if (granted) {
+            NotificationScheduler.scheduleUpcoming(context, config)
+        }
+    }
+
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val updated = config.copy(
+                sources = config.sources.copy(notificationsEnabled = true)
+            )
+            config = updated
+            NotificationScheduler.scheduleUpcoming(context, updated)
+            feedback = "Notifications activées."
+        } else {
+            val updated = config.copy(
+                sources = config.sources.copy(notificationsEnabled = false)
+            )
+            config = updated
+            feedback = "Autorisation de notification refusée."
+        }
     }
 
     val imagePicker = rememberLauncherForActivityResult(
@@ -408,6 +446,143 @@ private fun VerreCalEditorScreen() {
             }
         }
 
+        // Notifications card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = cardColors,
+            border = cardBorder
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Notifications & alertes",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (config.sources.notificationsEnabled) {
+                                "${config.sources.notificationMinutesBefore.size} rappel(s) actif(s)"
+                            } else {
+                                "Désactivées"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = config.sources.notificationsEnabled,
+                        onCheckedChange = { enable ->
+                            if (enable &&
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                config = config.copy(
+                                    sources = config.sources.copy(notificationsEnabled = enable)
+                                )
+                            }
+                        },
+                        colors = switchColors
+                    )
+                }
+
+                if (config.sources.notificationsEnabled) {
+                    Text(
+                        text = "Moment de l’alerte",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        NOTIFICATION_OFFSETS.forEach { (minutes, label) ->
+                            val selected = config.sources.notificationMinutesBefore.contains(minutes)
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    val current = config.sources.notificationMinutesBefore
+                                    val next = if (selected) {
+                                        current.filter { it != minutes }
+                                    } else {
+                                        (current + minutes).sorted()
+                                    }
+                                    config = config.copy(
+                                        sources = config.sources.copy(notificationMinutesBefore = next)
+                                    )
+                                },
+                                label = { Text(label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = Color(0xFF7DA2D9),
+                                    selectedLabelColor = Color(0xFF0B0E14)
+                                )
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Événements sur la journée",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ALL_DAY_NOTIFY_HOURS.forEach { hour ->
+                            val selected = config.sources.notifyAllDayHour == hour
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    config = config.copy(
+                                        sources = config.sources.copy(notifyAllDayHour = hour)
+                                    )
+                                },
+                                label = { Text("${hour.toString().padStart(2, '0')}:00") },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = Color(0xFF7DA2D9),
+                                    selectedLabelColor = Color(0xFF0B0E14)
+                                )
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Son d’alerte",
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Switch(
+                            checked = config.sources.notificationsSound,
+                            onCheckedChange = {
+                                config = config.copy(
+                                    sources = config.sources.copy(notificationsSound = it)
+                                )
+                            },
+                            colors = switchColors
+                        )
+                    }
+                }
+            }
+        }
+
         // Glass & Calendar card
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -499,7 +674,8 @@ private fun VerreCalEditorScreen() {
             onClick = {
                 ConfigStore.saveConfig(context, config)
                 CalendarWidgetProvider.updateAllWidgets(context)
-                feedback = "Réglages et fréquence de synchronisation appliqués."
+                NotificationScheduler.scheduleUpcoming(context, config)
+                feedback = "Réglages, alertes et fréquence de synchronisation appliqués."
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -544,6 +720,7 @@ private fun VerreCalEditorScreen() {
                             .onSuccess {
                                 config = it
                                 CalendarWidgetProvider.updateAllWidgets(context)
+                                NotificationScheduler.scheduleUpcoming(context, it)
                                 feedback = "Configuration importée et appliquée."
                             }
                             .onFailure {

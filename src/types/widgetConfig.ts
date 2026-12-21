@@ -194,6 +194,10 @@ export interface SourcesConfig {
   enabledCalendarIds: string[];
   syncIntervalMinutes: number; // 0 = realtime, 15, 30, 60, 360, -1 = manual
   syncOnlyOnWifi: boolean;
+  notificationsEnabled?: boolean;
+  notificationMinutesBefore?: number[]; // Multi-select reminder offsets (e.g. [0, 15, 60, 1440])
+  notificationsSound?: boolean;
+  notifyAllDayHour?: number; // 0-23 hour for all-day event reminders
   horizonDays: number; // 1 | 7 | 14 | 30
   maxEvents: number; // 1-12
   showAllDay: boolean;
@@ -256,6 +260,7 @@ export interface CalendarEventItem {
   description?: string;
   allDay?: boolean;
   declined?: boolean;
+  customColor?: string;
   specialKind?: 'holiday' | 'birthday' | 'school' | 'personal' | 'leave';
 }
 

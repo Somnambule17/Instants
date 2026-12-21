@@ -63,6 +63,17 @@ const GRID_ROWS = 5;
 const CELL_WIDTH = 66;
 const CELL_HEIGHT = 92;
 
+const EVENT_COLOR_SWATCHES = [
+  '#60a5fa',
+  '#818cf8',
+  '#34d399',
+  '#fbbf24',
+  '#e2a384',
+  '#fb7185',
+  '#f472b6',
+  '#22d3ee',
+];
+
 export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
   widgets,
   activeWidgetId,
@@ -94,12 +105,16 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
   const [newStartTime, setNewStartTime] = useState('09:00');
   const [newEndTime, setNewEndTime] = useState('10:00');
   const [newLocation, setNewLocation] = useState('');
-  const [newCalendarId, setNewCalendarId] = useState(CALENDAR_SOURCES[0]?.id || 'perso');
+  const [newDescription, setNewDescription] = useState('');
+  const [newColor, setNewColor] = useState('#60a5fa');
+  const [newCalendarId, setNewCalendarId] = useState(CALENDAR_SOURCES[0]?.id || 'personal');
 
   const activeWidget = widgets.find((w) => w.id === activeWidgetId) || widgets[0];
   const wallpaper = WALLPAPERS.find((w) => w.id === wallpaperId) || WALLPAPERS[0];
 
   const openAddEventModal = (date: Date) => {
+    const defaultCalId = activeWidget.sources.enabledCalendarIds[0] || CALENDAR_SOURCES[0]?.id || 'personal';
+    const defaultColor = CALENDAR_SOURCES.find((s) => s.id === defaultCalId)?.color || '#60a5fa';
     setDayDetailDate(null);
     setNewTitle('');
     setNewDateKey(toDateKey(date));
@@ -107,8 +122,23 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
     setNewStartTime('09:00');
     setNewEndTime('10:00');
     setNewLocation('');
-    setNewCalendarId(activeWidget.sources.enabledCalendarIds[0] || CALENDAR_SOURCES[0]?.id || 'perso');
+    setNewDescription('');
+    setNewColor(defaultColor);
+    setNewCalendarId(defaultCalId);
     setAddEventOpen(true);
+  };
+
+  const computeDurationLabel = (start: string, end: string): string | undefined => {
+    const [sh, sm] = start.split(':').map(Number);
+    const [eh, em] = end.split(':').map(Number);
+    if ([sh, sm, eh, em].some((n) => Number.isNaN(n))) return undefined;
+    const mins = (eh * 60 + em) - (sh * 60 + sm);
+    if (mins <= 0) return undefined;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (h > 0 && m > 0) return `${h} h ${String(m).padStart(2, '0')}`;
+    if (h > 0) return `${h} h`;
+    return `${m} min`;
   };
 
   const handleSubmitNewEvent = (e: React.FormEvent) => {
@@ -122,9 +152,16 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
       allDay: newAllDay,
       startTime: newAllDay ? undefined : newStartTime,
       endTime: newAllDay ? undefined : newEndTime,
+      durationLabel: newAllDay ? undefined : computeDurationLabel(newStartTime, newEndTime),
       location: newLocation.trim() || undefined,
+      description: newDescription.trim() || undefined,
+      customColor: newColor,
     });
+    const [y, m, d] = newDateKey.split('-').map(Number);
     setAddEventOpen(false);
+    if (y && m && d) {
+      setDayDetailDate(new Date(y, m - 1, d));
+    }
   };
 
   useEffect(() => {
@@ -181,6 +218,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
   }, [dayDetailKey, tasks, activeWidget.sources.tasksEnabled, activeWidget.sources.hideCompletedTasks]);
 
   const getDetailEventColor = (ev: CalendarEventItem): string => {
+    if (ev.customColor) return ev.customColor;
     const { specialDays } = activeWidget.calendar;
     if (ev.specialKind === 'holiday') return specialDays.frenchHolidayColor;
     if (ev.specialKind === 'birthday') return specialDays.birthdayColor;
@@ -486,18 +524,29 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                         : ''}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setDayDetailDate(null)}
-                    aria-label="Fermer la bulle du jour"
-                    className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors shrink-0 ${
-                      wallpaper.isLight
-                        ? 'bg-slate-900/8 text-slate-700 hover:bg-slate-900/15'
-                        : 'bg-white/12 text-white hover:bg-white/22'
-                    }`}
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openAddEventModal(dayDetailDate)}
+                      aria-label="Ajouter un événement ce jour"
+                      title="Ajouter un événement ce jour"
+                      className="w-7 h-7 rounded-full flex items-center justify-center bg-[#7da2d9] text-slate-950 hover:bg-[#93b4e4] transition-all active:scale-90 shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDayDetailDate(null)}
+                      aria-label="Fermer la bulle du jour"
+                      className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors shrink-0 ${
+                        wallpaper.isLight
+                          ? 'bg-slate-900/8 text-slate-700 hover:bg-slate-900/15'
+                          : 'bg-white/12 text-white hover:bg-white/22'
+                      }`}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="p-3.5 overflow-y-auto space-y-2.5 inspector-scroll">
@@ -638,6 +687,22 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                     </>
                   )}
                 </div>
+
+                {/* Footer action to add an event on the selected day */}
+                <div
+                  className={`px-3.5 py-3 border-t shrink-0 ${
+                    wallpaper.isLight ? 'border-slate-900/10' : 'border-white/12'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => openAddEventModal(dayDetailDate)}
+                    className="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-[#7da2d9] text-slate-950 hover:bg-[#93b4e4] inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
+                  >
+                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                    Ajouter un événement
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -654,7 +719,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
               <form
                 onSubmit={handleSubmitNewEvent}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-[300px] flex flex-col rounded-3xl overflow-hidden shadow-[0_24px_50px_-12px_rgba(2,6,23,0.65)] border border-white/25"
+                className="w-full max-w-[306px] max-h-[84%] flex flex-col rounded-3xl overflow-hidden shadow-[0_24px_50px_-12px_rgba(2,6,23,0.65)] border border-white/25"
                 style={{
                   background: wallpaper.isLight
                     ? 'linear-gradient(155deg, rgba(255,255,255,0.92) 0%, rgba(241,245,249,0.88) 100%)'
@@ -664,7 +729,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                 }}
               >
                 <div
-                  className={`px-4 pt-4 pb-3 flex items-center justify-between gap-2 border-b ${
+                  className={`px-4 pt-4 pb-3 flex items-center justify-between gap-2 border-b shrink-0 ${
                     wallpaper.isLight ? 'border-slate-900/10' : 'border-white/12'
                   }`}
                 >
@@ -689,7 +754,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                   </button>
                 </div>
 
-                <div className="p-4 space-y-3">
+                <div className="p-4 space-y-3 overflow-y-auto inspector-scroll">
                   <div className="space-y-1">
                     <label
                       className={`text-[10px] font-semibold uppercase tracking-wide ${
@@ -800,6 +865,27 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                         wallpaper.isLight ? 'text-slate-500' : 'text-slate-300/80'
                       }`}
                     >
+                      Description (optionnel)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={newDescription}
+                      onChange={(e) => setNewDescription(e.target.value)}
+                      placeholder="Ajouter des notes ou détails…"
+                      className={`w-full px-3 py-1.5 rounded-xl text-xs border resize-none focus:outline-none focus:ring-2 focus:ring-[#7da2d9]/60 ${
+                        wallpaper.isLight
+                          ? 'bg-white/75 border-slate-900/15 text-slate-900 placeholder:text-slate-400'
+                          : 'bg-white/10 border-white/15 text-white placeholder:text-slate-400'
+                      }`}
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label
+                      className={`text-[10px] font-semibold uppercase tracking-wide ${
+                        wallpaper.isLight ? 'text-slate-500' : 'text-slate-300/80'
+                      }`}
+                    >
                       Lieu (optionnel)
                     </label>
                     <input
@@ -813,6 +899,47 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                           : 'bg-white/10 border-white/15 text-white placeholder:text-slate-400'
                       }`}
                     />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span
+                      className={`text-[10px] font-semibold uppercase tracking-wide ${
+                        wallpaper.isLight ? 'text-slate-500' : 'text-slate-300/80'
+                      }`}
+                    >
+                      Couleur de l’événement
+                    </span>
+                    <div className="flex items-center flex-wrap gap-1.5">
+                      {EVENT_COLOR_SWATCHES.map((swatch) => {
+                        const selected = newColor.toLowerCase() === swatch.toLowerCase();
+                        return (
+                          <button
+                            key={swatch}
+                            type="button"
+                            onClick={() => setNewColor(swatch)}
+                            aria-label={`Couleur ${swatch}`}
+                            className={`w-6 h-6 rounded-full transition-all active:scale-90 ${
+                              selected ? 'ring-2 ring-white scale-110 shadow-md' : 'opacity-80 hover:opacity-100'
+                            }`}
+                            style={{ backgroundColor: swatch }}
+                          />
+                        );
+                      })}
+                      <label
+                        title="Couleur personnalisée"
+                        className={`w-6 h-6 rounded-full overflow-hidden border cursor-pointer flex items-center justify-center ${
+                          wallpaper.isLight ? 'border-slate-900/20' : 'border-white/30'
+                        }`}
+                        style={{ backgroundColor: newColor }}
+                      >
+                        <input
+                          type="color"
+                          value={newColor}
+                          onChange={(e) => setNewColor(e.target.value)}
+                          className="w-8 h-8 opacity-0 cursor-pointer"
+                        />
+                      </label>
+                    </div>
                   </div>
 
                   <div className="space-y-1">
@@ -832,7 +959,10 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                           <button
                             key={src.id}
                             type="button"
-                            onClick={() => setNewCalendarId(src.id)}
+                            onClick={() => {
+                              setNewCalendarId(src.id);
+                              setNewColor(src.color);
+                            }}
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-medium border transition-all active:scale-95 ${
                               selected
                                 ? 'bg-white text-slate-900 border-white shadow-sm'
@@ -851,26 +981,30 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                       })}
                     </div>
                   </div>
+                </div>
 
-                  <div className="pt-1 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setAddEventOpen(false)}
-                      className={`flex-1 py-2 rounded-xl text-xs font-medium transition-all active:scale-95 ${
-                        wallpaper.isLight
-                          ? 'bg-slate-900/8 text-slate-700 hover:bg-slate-900/15'
-                          : 'bg-white/10 text-slate-200 hover:bg-white/18'
-                      }`}
-                    >
-                      Annuler
-                    </button>
-                    <button
-                      type="submit"
-                      className="flex-1 py-2 rounded-xl text-xs font-semibold bg-[#7da2d9] text-slate-950 hover:bg-[#93b4e4] transition-all active:scale-95"
-                    >
-                      Ajouter
-                    </button>
-                  </div>
+                <div
+                  className={`px-4 py-3 border-t flex items-center gap-2 shrink-0 ${
+                    wallpaper.isLight ? 'border-slate-900/10' : 'border-white/12'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setAddEventOpen(false)}
+                    className={`flex-1 py-2 rounded-xl text-xs font-medium transition-all active:scale-95 ${
+                      wallpaper.isLight
+                        ? 'bg-slate-900/8 text-slate-700 hover:bg-slate-900/15'
+                        : 'bg-white/10 text-slate-200 hover:bg-white/18'
+                    }`}
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 py-2 rounded-xl text-xs font-semibold bg-[#7da2d9] text-slate-950 hover:bg-[#93b4e4] transition-all active:scale-95"
+                  >
+                    Ajouter
+                  </button>
                 </div>
               </form>
             </div>

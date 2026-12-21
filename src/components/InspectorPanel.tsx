@@ -19,6 +19,7 @@ import {
   Clock,
   ImagePlus,
   Crop,
+  Bell,
 } from 'lucide-react';
 import {
   BlurPreset,
@@ -65,6 +66,17 @@ const SYNC_INTERVALS: Array<{ value: number; label: string; hint: string }> = [
   { value: 60, label: '1 heure', hint: 'Économe' },
   { value: 360, label: '6 heures', hint: 'Batterie +' },
   { value: -1, label: 'Manuelle', hint: 'Au clic' },
+];
+
+const NOTIFICATION_OFFSETS: Array<{ value: number; label: string; short: string }> = [
+  { value: 0, label: 'À l’heure', short: 'à l’heure' },
+  { value: 5, label: '5 min avant', short: '5 min' },
+  { value: 15, label: '15 min avant', short: '15 min' },
+  { value: 30, label: '30 min avant', short: '30 min' },
+  { value: 60, label: '1 heure avant', short: '1 h' },
+  { value: 120, label: '2 heures avant', short: '2 h' },
+  { value: 1440, label: '1 jour avant', short: '1 j' },
+  { value: 2880, label: '2 jours avant', short: '2 j' },
 ];
 
 const AccordionSection: React.FC<{
@@ -268,6 +280,53 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   const [lastSyncText, setLastSyncText] = useState<string>('Synchronisé à l’instant');
   const [justReset, setJustReset] = useState(false);
   const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [notifToast, setNotifToast] = useState<string | null>(null);
+
+  const notificationsEnabled = config.sources.notificationsEnabled ?? true;
+  const notificationMinutes = config.sources.notificationMinutesBefore ?? [15];
+  const notificationsSound = config.sources.notificationsSound ?? true;
+  const notifyAllDayHour = config.sources.notifyAllDayHour ?? 9;
+
+  const notificationSummary = !notificationsEnabled
+    ? 'Désactivées'
+    : notificationMinutes.length === 0
+      ? 'Aucun délai sélectionné'
+      : notificationMinutes
+          .slice()
+          .sort((a, b) => a - b)
+          .map((m) => NOTIFICATION_OFFSETS.find((o) => o.value === m)?.short || `${m} min`)
+          .join(', ');
+
+  const toggleNotificationOffset = (minutes: number) => {
+    onChange((prev) => {
+      const current = prev.sources.notificationMinutesBefore ?? [15];
+      const exists = current.includes(minutes);
+      const next = exists ? current.filter((m) => m !== minutes) : [...current, minutes].sort((a, b) => a - b);
+      return {
+        ...prev,
+        sources: { ...prev.sources, notificationMinutesBefore: next },
+      };
+    });
+  };
+
+  const handleTestNotification = () => {
+    const label = notificationSummary || '15 min';
+    setNotifToast(`Aperçu alerte : rappel programmé (${label})`);
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      if (Notification.permission === 'granted') {
+        try {
+          new Notification('VerreCal — Rappel d’événement', {
+            body: `Notification active (${label}).`,
+          });
+        } catch {
+          // Ignore in restricted iframe contexts
+        }
+      } else if (Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {});
+      }
+    }
+    setTimeout(() => setNotifToast(null), 3200);
+  };
 
   const currentSyncInterval = config.sources.syncIntervalMinutes ?? 30;
   const currentSyncLabel =
@@ -1310,6 +1369,94 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         {/* TAB 4: GOOGLE SYNC & DATA */}
         {tab === 'sync' && (
           <>
+            <AccordionSection
+              title="Notifications & alertes"
+              subtitle={notificationSummary}
+              defaultOpen
+            >
+              <ToggleRow
+                label="Activer les notifications"
+                description="Recevoir une alerte avant vos événements"
+                checked={notificationsEnabled}
+                onChange={(val) =>
+                  onChange((p) => ({ ...p, sources: { ...p.sources, notificationsEnabled: val } }))
+                }
+              />
+
+              {notificationsEnabled && (
+                <>
+                  <div className="space-y-2 pt-1">
+                    <span className="block text-xs text-slate-300">
+                      Quand déclencher l’alerte (choix multiple)
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {NOTIFICATION_OFFSETS.map((opt) => {
+                        const active = notificationMinutes.includes(opt.value);
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => toggleNotificationOffset(opt.value)}
+                            className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl border text-left text-[11px] font-medium transition-all active:scale-[0.97] ${
+                              active
+                                ? 'bg-[#7da2d9]/18 border-[#7da2d9] text-white shadow-[0_0_12px_rgba(125,162,217,0.16)]'
+                                : 'bg-[#0b0e14] border-white/[0.08] text-slate-300 hover:border-white/20 hover:bg-white/[0.04]'
+                            }`}
+                          >
+                            <span className="truncate">{opt.label}</span>
+                            {active && <Check className="w-3 h-3 text-[#7da2d9] shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="block text-xs text-slate-300">Rappel journées entières</span>
+                    <SegmentedRow
+                      value={String(notifyAllDayHour)}
+                      onChange={(v) =>
+                        onChange((p) => ({
+                          ...p,
+                          sources: { ...p.sources, notifyAllDayHour: Number(v) },
+                        }))
+                      }
+                      options={[
+                        { value: '8', label: '08:00' },
+                        { value: '9', label: '09:00' },
+                        { value: '10', label: '10:00' },
+                        { value: '18', label: '18:00' },
+                      ]}
+                    />
+                  </div>
+
+                  <ToggleRow
+                    label="Son d’alerte"
+                    description="Joue la sonnerie de notification par défaut"
+                    checked={notificationsSound}
+                    onChange={(val) =>
+                      onChange((p) => ({ ...p, sources: { ...p.sources, notificationsSound: val } }))
+                    }
+                  />
+
+                  <button
+                    type="button"
+                    onClick={handleTestNotification}
+                    className="w-full py-2 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.09] text-xs font-medium text-slate-100 inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
+                  >
+                    <Bell className="w-3.5 h-3.5 text-[#8db3ea]" />
+                    Tester la notification
+                  </button>
+
+                  {notifToast && (
+                    <div className="px-3 py-2 rounded-xl bg-[#7da2d9]/14 border border-[#7da2d9]/35 text-[11px] text-[#cfe0fa]">
+                      {notifToast}
+                    </div>
+                  )}
+                </>
+              )}
+            </AccordionSection>
+
             <AccordionSection
               title="Fréquence de synchronisation"
               subtitle={`Google Agenda · ${currentSyncLabel}`}

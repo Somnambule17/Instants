@@ -196,5 +196,9 @@ data class SourcesConfig(
     val showDeclined: Boolean = false,
     val keywordFilter: String = "",
     val fields: EventFieldsConfig = EventFieldsConfig(),
-    val tasksEnabled: Boolean = true
+    val tasksEnabled: Boolean = true,
+    val notificationsEnabled: Boolean = true,
+    val notificationMinutesBefore: List<Int> = listOf(15),
+    val notificationsSound: Boolean = true,
+    val notifyAllDayHour: Int = 9
 )
