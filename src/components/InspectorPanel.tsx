@@ -21,7 +21,6 @@ import {
 import {
   BlurPreset,
   BorderStyleMode,
-  CalendarViewMode,
   ContentBlockId,
   DateShape,
   EventFieldId,
@@ -712,22 +711,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         {/* TAB 2: CALENDAR */}
         {tab === 'calendar' && (
           <>
-            <AccordionSection title="Mode d’affichage" defaultOpen>
-              <SegmentedRow<CalendarViewMode>
-                value={config.calendar.viewMode}
-                onChange={(viewMode) => onChange((p) => ({ ...p, calendar: { ...p.calendar, viewMode } }))}
-                options={[
-                  { value: 'month', label: 'Mensuel' },
-                  { value: 'week', label: 'Hebdo' },
-                  { value: 'day', label: 'Jour' },
-                  { value: 'combined', label: 'Combiné' },
-                ]}
-              />
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                Les détails d’événements s’ouvrent dans une bulle centrale quand vous touchez un jour.
-              </p>
-            </AccordionSection>
-
             <AccordionSection title="Dates & jour actuel" defaultOpen>
               <SegmentedRow<DateShape>
                 value={config.calendar.dates.shape}
@@ -1006,16 +989,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   onChange((p) => ({
                     ...p,
                     calendar: { ...p.calendar, navigation: { ...p.calendar.navigation, showArrows } },
-                  }))
-                }
-              />
-              <ToggleRow
-                label="Bouton « Aujourd’hui »"
-                checked={config.calendar.navigation.showTodayButton}
-                onChange={(showTodayButton) =>
-                  onChange((p) => ({
-                    ...p,
-                    calendar: { ...p.calendar, navigation: { ...p.calendar.navigation, showTodayButton } },
                   }))
                 }
               />

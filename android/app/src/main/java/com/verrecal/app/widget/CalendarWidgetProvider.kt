@@ -9,9 +9,11 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.CalendarContract
 import android.widget.RemoteViews
 import com.verrecal.app.R
 import com.verrecal.app.data.ConfigStore
+import java.util.Calendar
 
 class CalendarWidgetProvider : AppWidgetProvider() {
 
@@ -75,9 +77,34 @@ class CalendarWidgetProvider : AppWidgetProvider() {
 
             views.setOnClickPendingIntent(R.id.btn_prev, buildBroadcast(context, ACTION_PREV_MONTH, widgetId, 1))
             views.setOnClickPendingIntent(R.id.btn_next, buildBroadcast(context, ACTION_NEXT_MONTH, widgetId, 2))
-            views.setOnClickPendingIntent(R.id.btn_today, buildBroadcast(context, ACTION_TODAY, widgetId, 3))
+            views.setOnClickPendingIntent(R.id.btn_month, buildBroadcast(context, ACTION_TODAY, widgetId, 3))
+            views.setOnClickPendingIntent(R.id.btn_add_event, buildAddEventPendingIntent(context, widgetId))
 
             manager.updateAppWidget(widgetId, views)
+        }
+
+        private fun buildAddEventPendingIntent(context: Context, widgetId: Int): PendingIntent {
+            val start = Calendar.getInstance().apply {
+                add(Calendar.HOUR_OF_DAY, 1)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val end = (start.clone() as Calendar).apply {
+                add(Calendar.HOUR_OF_DAY, 1)
+            }
+            val insertIntent = Intent(Intent.ACTION_INSERT).apply {
+                data = CalendarContract.Events.CONTENT_URI
+                putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start.timeInMillis)
+                putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end.timeInMillis)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            return PendingIntent.getActivity(
+                context,
+                widgetId * 10 + 4,
+                insertIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
         }
 
         private fun buildBroadcast(

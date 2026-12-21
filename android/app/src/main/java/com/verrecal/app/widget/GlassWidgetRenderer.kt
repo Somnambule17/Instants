@@ -171,25 +171,55 @@ object GlassWidgetRenderer {
         val headerColor = parseHexColor(config.calendar.colors.headerColor, Color.WHITE)
         val subtitleColor = parseHexColor(config.calendar.colors.subtitleColor, Color.LTGRAY)
 
-        // Header text + navigation glyphs
+        // Header bar: [ ‹ ]  Mois Année  [ › ]  [ + ]
+        val headerBaseline = padT + dp(18f)
+        val headerCenterY = headerBaseline - dp(5f)
+        val arrowLeftX = padL + dp(14f)
+        val addBtnCenterX = padR - dp(14f)
+        val arrowRightX = padR - dp(44f)
+        val titleCenterX = (padL + dp(28f) + (padR - dp(58f))) / 2f
+
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = headerColor
-            textSize = dp(15f)
+            textSize = dp(14.5f)
+            textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val monthTitle = "${FrenchCalendarUtils.MONTH_NAMES_FR[viewDate.monthValue - 1]} ${viewDate.year}"
-        val headerBaseline = padT + dp(18f)
-        canvas.drawText(monthTitle, padL, headerBaseline, headerPaint)
+        canvas.drawText(monthTitle, titleCenterX, headerBaseline, headerPaint)
 
         val navPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = headerColor
-            textSize = dp(16f)
+            textSize = dp(17f)
             textAlign = Paint.Align.CENTER
         }
         if (config.calendar.navigation.showArrows) {
-            canvas.drawText("‹", padR - dp(44f), headerBaseline, navPaint)
-            canvas.drawText("›", padR - dp(14f), headerBaseline, navPaint)
+            canvas.drawText("‹", arrowLeftX, headerBaseline, navPaint)
+            canvas.drawText("›", arrowRightX, headerBaseline, navPaint)
         }
+
+        // Small circular "+" button for adding an event on today's date
+        val addBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = withAlpha(headerColor, 0.18f)
+        }
+        val addBtnRadius = dp(11f)
+        canvas.drawCircle(addBtnCenterX, headerCenterY, addBtnRadius, addBgPaint)
+        val plusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = headerColor
+            strokeWidth = dp(1.8f)
+            strokeCap = Paint.Cap.ROUND
+        }
+        val plusHalf = dp(4.5f)
+        canvas.drawLine(
+            addBtnCenterX - plusHalf, headerCenterY,
+            addBtnCenterX + plusHalf, headerCenterY,
+            plusPaint
+        )
+        canvas.drawLine(
+            addBtnCenterX, headerCenterY - plusHalf,
+            addBtnCenterX, headerCenterY + plusHalf,
+            plusPaint
+        )
 
         var cursorY = padT + dp(32f)
 

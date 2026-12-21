@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  CalendarEventItem,
   SavedPalette,
   TaskItem,
   WallpaperId,
@@ -19,10 +20,26 @@ import { AndroidProjectModal } from './components/AndroidProjectModal';
 const STORAGE_WIDGETS_KEY = 'verrecal_widgets_v2';
 const STORAGE_PALETTES_KEY = 'verrecal_palettes_v1';
 const STORAGE_WALLPAPER_KEY = 'verrecal_wallpaper_v1';
+const STORAGE_EVENTS_KEY = 'verrecal_custom_events_v1';
 
 export default function App() {
   const today = useMemo(() => new Date(), []);
-  const events = useMemo(() => buildSampleEvents(today), [today]);
+  const [customEvents, setCustomEvents] = useState<CalendarEventItem[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_EVENTS_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // Fallback to empty custom events
+    }
+    return [];
+  });
+  const events = useMemo(
+    () => [...buildSampleEvents(today), ...customEvents],
+    [today, customEvents]
+  );
 
   const [widgets, setWidgets] = useState<WidgetConfig[]>(() => {
     try {
@@ -86,6 +103,14 @@ export default function App() {
     }
   }, [wallpaperId]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_EVENTS_KEY, JSON.stringify(customEvents));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [customEvents]);
+
   const activeWidget = widgets.find((w) => w.id === activeWidgetId) || widgets[0];
   const activeWallpaper = WALLPAPERS.find((w) => w.id === wallpaperId) || WALLPAPERS[0];
 
@@ -122,6 +147,20 @@ export default function App() {
     setTasks((prev) =>
       prev.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t))
     );
+  };
+
+  const handleCreateEvent = (newEvent: Omit<CalendarEventItem, 'id'>) => {
+    const item: CalendarEventItem = {
+      ...newEvent,
+      id: `custom-${Date.now()}`,
+    };
+    setCustomEvents((prev) => [...prev, item]);
+    const [y, m, d] = newEvent.dateKey.split('-').map(Number);
+    if (y && m && d) {
+      const target = new Date(y, m - 1, d);
+      setSelectedDate(target);
+      setViewDate(new Date(y, m - 1, 1));
+    }
   };
 
   const handleSavePalette = (name: string) => {
@@ -259,6 +298,7 @@ export default function App() {
           events={events}
           tasks={tasks}
           onToggleTask={handleToggleTask}
+          onCreateEvent={handleCreateEvent}
           viewDate={viewDate}
           selectedDate={selectedDate}
           onChangeViewDate={setViewDate}

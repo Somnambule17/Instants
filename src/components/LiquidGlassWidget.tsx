@@ -3,9 +3,9 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Plus,
   MapPin,
   Clock,
-  Calendar as CalendarIcon,
 } from 'lucide-react';
 import {
   CalendarEventItem,
@@ -42,6 +42,7 @@ interface LiquidGlassWidgetProps {
   onChangeViewDate: (next: Date) => void;
   onSelectDate: (next: Date) => void;
   onOpenDayDetail?: (date: Date) => void;
+  onAddEvent?: (date: Date) => void;
   today: Date;
 }
 
@@ -55,6 +56,7 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
   onChangeViewDate,
   onSelectDate,
   onOpenDayDetail,
+  onAddEvent,
   today,
 }) => {
   const { glass, calendar, layout, sources } = config;
@@ -495,23 +497,31 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
       calendar.viewMode === 'day'
         ? `${selectedDate.getDate()} ${MONTH_NAMES_FR[selectedDate.getMonth()]}`
         : `${MONTH_NAMES_FR[viewDate.getMonth()]} ${viewDate.getFullYear()}`;
-    const subLabel =
-      calendar.viewMode === 'week'
-        ? `Semaine ${getISOWeekNumber(selectedDate)}`
-        : calendar.viewMode === 'day'
-          ? WEEKDAY_LABELS_FR.full[(selectedDate.getDay() + 6) % 7]
-          : `S${getISOWeekNumber(viewDate)}`;
 
     return (
-      <div key="header" className="relative flex items-center justify-between gap-2 shrink-0">
-        <div className="min-w-0 flex items-baseline gap-2">
+      <div key="header" className="relative flex items-center justify-between gap-1.5 shrink-0">
+        <div className="flex-1 min-w-0 flex items-center justify-between gap-1">
+          {calendar.navigation.showArrows ? (
+            <button
+              type="button"
+              onClick={() => navigateStep(-1)}
+              aria-label="Mois précédent"
+              className="w-6 h-6 rounded-md flex items-center justify-center transition-all hover:bg-white/15 active:scale-90 shrink-0"
+              style={{ color: calendar.colors.headerColor }}
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <span className="w-1 shrink-0" />
+          )}
+
           {calendar.navigation.allowMonthYearPicker ? (
             <button
               type="button"
               onClick={() => setPickerOpen((o) => !o)}
-              className="font-display font-semibold tracking-tight truncate hover:opacity-80 transition-opacity text-left"
+              className="font-display font-semibold tracking-tight truncate hover:opacity-80 transition-opacity text-center px-1"
               style={{
-                fontSize: isCompactWidth ? 13 : 16,
+                fontSize: isCompactWidth ? 12.5 : 15,
                 color: calendar.colors.headerColor,
               }}
             >
@@ -519,66 +529,44 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
             </button>
           ) : (
             <span
-              className="font-display font-semibold tracking-tight truncate"
+              className="font-display font-semibold tracking-tight truncate text-center px-1"
               style={{
-                fontSize: isCompactWidth ? 13 : 16,
+                fontSize: isCompactWidth ? 12.5 : 15,
                 color: calendar.colors.headerColor,
               }}
             >
               {label}
             </span>
           )}
-          {!isCompactWidth && (
-            <span
-              className="text-[11px] tabular-nums whitespace-nowrap shrink-0"
-              style={{ color: calendar.colors.subtitleColor }}
+
+          {calendar.navigation.showArrows ? (
+            <button
+              type="button"
+              onClick={() => navigateStep(1)}
+              aria-label="Mois suivant"
+              className="w-6 h-6 rounded-md flex items-center justify-center transition-all hover:bg-white/15 active:scale-90 shrink-0"
+              style={{ color: calendar.colors.headerColor }}
             >
-              {subLabel}
-            </span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <span className="w-1 shrink-0" />
           )}
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          {calendar.navigation.showTodayButton && !isCompactWidth && (
-            <button
-              type="button"
-              onClick={() => {
-                onChangeViewDate(today);
-                onSelectDate(today);
-                setPickerOpen(false);
-              }}
-              className="px-2 py-0.5 rounded-md text-[10px] font-medium transition-colors whitespace-nowrap shrink-0"
-              style={{
-                color: calendar.colors.headerColor,
-                backgroundColor: hexToRgba(calendar.colors.headerColor, 0.12),
-              }}
-            >
-              Aujourd’hui
-            </button>
-          )}
-          {calendar.navigation.showArrows && (
-            <>
-              <button
-                type="button"
-                onClick={() => navigateStep(-1)}
-                aria-label="Période précédente"
-                className="w-6 h-6 rounded-md flex items-center justify-center transition-colors hover:bg-white/15"
-                style={{ color: calendar.colors.headerColor }}
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateStep(1)}
-                aria-label="Période suivante"
-                className="w-6 h-6 rounded-md flex items-center justify-center transition-colors hover:bg-white/15"
-                style={{ color: calendar.colors.headerColor }}
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={() => onAddEvent?.(today)}
+          aria-label="Ajouter un événement aujourd’hui"
+          title="Ajouter un événement à la date du jour"
+          className="w-6 h-6 rounded-full flex items-center justify-center transition-all hover:scale-105 active:scale-90 shrink-0"
+          style={{
+            color: calendar.colors.headerColor,
+            backgroundColor: hexToRgba(calendar.colors.headerColor, 0.16),
+          }}
+        >
+          <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+        </button>
 
         {/* Direct month/year picker popover */}
         {pickerOpen && calendar.navigation.allowMonthYearPicker && (

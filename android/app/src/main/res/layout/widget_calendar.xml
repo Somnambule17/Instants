@@ -18,23 +18,28 @@
         android:layout_gravity="top"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp">
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp">
 
         <FrameLayout
-            android:id="@+id/btn_today"
+            android:id="@+id/btn_prev"
+            android:layout_width="32dp"
+            android:layout_height="match_parent" />
+
+        <FrameLayout
+            android:id="@+id/btn_month"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1" />
 
         <FrameLayout
-            android:id="@+id/btn_prev"
-            android:layout_width="36dp"
+            android:id="@+id/btn_next"
+            android:layout_width="32dp"
             android:layout_height="match_parent" />
 
         <FrameLayout
-            android:id="@+id/btn_next"
-            android:layout_width="36dp"
+            android:id="@+id/btn_add_event"
+            android:layout_width="32dp"
             android:layout_height="match_parent" />
     </LinearLayout>
 

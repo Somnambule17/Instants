@@ -50,6 +50,7 @@ interface AndroidPhoneCanvasProps {
   events: CalendarEventItem[];
   tasks: TaskItem[];
   onToggleTask: (taskId: string) => void;
+  onCreateEvent: (event: Omit<CalendarEventItem, 'id'>) => void;
   viewDate: Date;
   selectedDate: Date;
   onChangeViewDate: (next: Date) => void;
@@ -75,6 +76,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
   events,
   tasks,
   onToggleTask,
+  onCreateEvent,
   viewDate,
   selectedDate,
   onChangeViewDate,
@@ -85,18 +87,57 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
   const [showIcons, setShowIcons] = useState(true);
   const [imgError, setImgError] = useState<Record<string, boolean>>({});
   const [dayDetailDate, setDayDetailDate] = useState<Date | null>(null);
+  const [addEventOpen, setAddEventOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newDateKey, setNewDateKey] = useState(() => toDateKey(today));
+  const [newAllDay, setNewAllDay] = useState(false);
+  const [newStartTime, setNewStartTime] = useState('09:00');
+  const [newEndTime, setNewEndTime] = useState('10:00');
+  const [newLocation, setNewLocation] = useState('');
+  const [newCalendarId, setNewCalendarId] = useState(CALENDAR_SOURCES[0]?.id || 'perso');
 
   const activeWidget = widgets.find((w) => w.id === activeWidgetId) || widgets[0];
   const wallpaper = WALLPAPERS.find((w) => w.id === wallpaperId) || WALLPAPERS[0];
 
+  const openAddEventModal = (date: Date) => {
+    setDayDetailDate(null);
+    setNewTitle('');
+    setNewDateKey(toDateKey(date));
+    setNewAllDay(false);
+    setNewStartTime('09:00');
+    setNewEndTime('10:00');
+    setNewLocation('');
+    setNewCalendarId(activeWidget.sources.enabledCalendarIds[0] || CALENDAR_SOURCES[0]?.id || 'perso');
+    setAddEventOpen(true);
+  };
+
+  const handleSubmitNewEvent = (e: React.FormEvent) => {
+    e.preventDefault();
+    const title = newTitle.trim();
+    if (!title || !newDateKey) return;
+    onCreateEvent({
+      title,
+      calendarId: newCalendarId,
+      dateKey: newDateKey,
+      allDay: newAllDay,
+      startTime: newAllDay ? undefined : newStartTime,
+      endTime: newAllDay ? undefined : newEndTime,
+      location: newLocation.trim() || undefined,
+    });
+    setAddEventOpen(false);
+  };
+
   useEffect(() => {
-    if (!dayDetailDate) return;
+    if (!dayDetailDate && !addEventOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDayDetailDate(null);
+      if (e.key === 'Escape') {
+        setDayDetailDate(null);
+        setAddEventOpen(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [dayDetailDate]);
+  }, [dayDetailDate, addEventOpen]);
 
   const sourceMap = useMemo(() => {
     const map = new Map<string, { color: string; name: string }>();
@@ -334,6 +375,7 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                 onChangeViewDate={onChangeViewDate}
                 onSelectDate={onSelectDate}
                 onOpenDayDetail={(date) => setDayDetailDate(date)}
+                onAddEvent={openAddEventModal}
                 today={today}
               />
 
@@ -597,6 +639,240 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                   )}
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* Centered Liquid Glass Add-Event Bubble */}
+          {addEventOpen && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Ajouter un événement"
+              onClick={() => setAddEventOpen(false)}
+              className="absolute inset-0 z-40 flex items-center justify-center p-5 bg-slate-950/40 backdrop-blur-[3px]"
+            >
+              <form
+                onSubmit={handleSubmitNewEvent}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-[300px] flex flex-col rounded-3xl overflow-hidden shadow-[0_24px_50px_-12px_rgba(2,6,23,0.65)] border border-white/25"
+                style={{
+                  background: wallpaper.isLight
+                    ? 'linear-gradient(155deg, rgba(255,255,255,0.92) 0%, rgba(241,245,249,0.88) 100%)'
+                    : 'linear-gradient(155deg, rgba(20,30,48,0.92) 0%, rgba(15,23,42,0.88) 100%)',
+                  backdropFilter: 'blur(24px) saturate(140%)',
+                  WebkitBackdropFilter: 'blur(24px) saturate(140%)',
+                }}
+              >
+                <div
+                  className={`px-4 pt-4 pb-3 flex items-center justify-between gap-2 border-b ${
+                    wallpaper.isLight ? 'border-slate-900/10' : 'border-white/12'
+                  }`}
+                >
+                  <div
+                    className={`font-display text-[15px] font-semibold tracking-tight ${
+                      wallpaper.isLight ? 'text-slate-900' : 'text-white'
+                    }`}
+                  >
+                    Nouvel événement
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAddEventOpen(false)}
+                    aria-label="Fermer"
+                    className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors shrink-0 ${
+                      wallpaper.isLight
+                        ? 'bg-slate-900/8 text-slate-700 hover:bg-slate-900/15'
+                        : 'bg-white/12 text-white hover:bg-white/22'
+                    }`}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="p-4 space-y-3">
+                  <div className="space-y-1">
+                    <label
+                      className={`text-[10px] font-semibold uppercase tracking-wide ${
+                        wallpaper.isLight ? 'text-slate-500' : 'text-slate-300/80'
+                      }`}
+                    >
+                      Titre
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      autoFocus
+                      value={newTitle}
+                      onChange={(e) => setNewTitle(e.target.value)}
+                      placeholder="Ex. Rendez-vous, réunion…"
+                      className={`w-full px-3 py-2 rounded-xl text-xs border focus:outline-none focus:ring-2 focus:ring-[#7da2d9]/60 ${
+                        wallpaper.isLight
+                          ? 'bg-white/75 border-slate-900/15 text-slate-900 placeholder:text-slate-400'
+                          : 'bg-white/10 border-white/15 text-white placeholder:text-slate-400'
+                      }`}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <label
+                        className={`text-[10px] font-semibold uppercase tracking-wide ${
+                          wallpaper.isLight ? 'text-slate-500' : 'text-slate-300/80'
+                        }`}
+                      >
+                        Date
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={newDateKey}
+                        onChange={(e) => setNewDateKey(e.target.value)}
+                        className={`w-full px-2.5 py-1.5 rounded-xl text-[11px] border tabular-nums focus:outline-none focus:ring-2 focus:ring-[#7da2d9]/60 ${
+                          wallpaper.isLight
+                            ? 'bg-white/75 border-slate-900/15 text-slate-900'
+                            : 'bg-white/10 border-white/15 text-white'
+                        }`}
+                      />
+                    </div>
+                    <div className="flex flex-col justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setNewAllDay((v) => !v)}
+                        className={`w-full py-1.5 px-2.5 rounded-xl text-[11px] font-medium border transition-all active:scale-95 ${
+                          newAllDay
+                            ? 'bg-[#7da2d9] text-slate-950 border-[#7da2d9]'
+                            : wallpaper.isLight
+                              ? 'bg-white/60 text-slate-700 border-slate-900/15'
+                              : 'bg-white/10 text-slate-200 border-white/15'
+                        }`}
+                      >
+                        Journée entière
+                      </button>
+                    </div>
+                  </div>
+
+                  {!newAllDay && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <label
+                          className={`text-[10px] font-semibold uppercase tracking-wide ${
+                            wallpaper.isLight ? 'text-slate-500' : 'text-slate-300/80'
+                          }`}
+                        >
+                          Début
+                        </label>
+                        <input
+                          type="time"
+                          value={newStartTime}
+                          onChange={(e) => setNewStartTime(e.target.value)}
+                          className={`w-full px-2.5 py-1.5 rounded-xl text-[11px] border tabular-nums focus:outline-none focus:ring-2 focus:ring-[#7da2d9]/60 ${
+                            wallpaper.isLight
+                              ? 'bg-white/75 border-slate-900/15 text-slate-900'
+                              : 'bg-white/10 border-white/15 text-white'
+                          }`}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label
+                          className={`text-[10px] font-semibold uppercase tracking-wide ${
+                            wallpaper.isLight ? 'text-slate-500' : 'text-slate-300/80'
+                          }`}
+                        >
+                          Fin
+                        </label>
+                        <input
+                          type="time"
+                          value={newEndTime}
+                          onChange={(e) => setNewEndTime(e.target.value)}
+                          className={`w-full px-2.5 py-1.5 rounded-xl text-[11px] border tabular-nums focus:outline-none focus:ring-2 focus:ring-[#7da2d9]/60 ${
+                            wallpaper.isLight
+                              ? 'bg-white/75 border-slate-900/15 text-slate-900'
+                              : 'bg-white/10 border-white/15 text-white'
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-1">
+                    <label
+                      className={`text-[10px] font-semibold uppercase tracking-wide ${
+                        wallpaper.isLight ? 'text-slate-500' : 'text-slate-300/80'
+                      }`}
+                    >
+                      Lieu (optionnel)
+                    </label>
+                    <input
+                      type="text"
+                      value={newLocation}
+                      onChange={(e) => setNewLocation(e.target.value)}
+                      placeholder="Ex. Bureau, Maison…"
+                      className={`w-full px-3 py-1.5 rounded-xl text-xs border focus:outline-none focus:ring-2 focus:ring-[#7da2d9]/60 ${
+                        wallpaper.isLight
+                          ? 'bg-white/75 border-slate-900/15 text-slate-900 placeholder:text-slate-400'
+                          : 'bg-white/10 border-white/15 text-white placeholder:text-slate-400'
+                      }`}
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <span
+                      className={`text-[10px] font-semibold uppercase tracking-wide ${
+                        wallpaper.isLight ? 'text-slate-500' : 'text-slate-300/80'
+                      }`}
+                    >
+                      Agenda
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {CALENDAR_SOURCES.filter((s) =>
+                        activeWidget.sources.enabledCalendarIds.includes(s.id)
+                      ).map((src) => {
+                        const selected = src.id === newCalendarId;
+                        return (
+                          <button
+                            key={src.id}
+                            type="button"
+                            onClick={() => setNewCalendarId(src.id)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-medium border transition-all active:scale-95 ${
+                              selected
+                                ? 'bg-white text-slate-900 border-white shadow-sm'
+                                : wallpaper.isLight
+                                  ? 'bg-white/55 text-slate-700 border-slate-900/12'
+                                  : 'bg-white/10 text-slate-200 border-white/15'
+                            }`}
+                          >
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: src.color }}
+                            />
+                            {src.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="pt-1 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAddEventOpen(false)}
+                      className={`flex-1 py-2 rounded-xl text-xs font-medium transition-all active:scale-95 ${
+                        wallpaper.isLight
+                          ? 'bg-slate-900/8 text-slate-700 hover:bg-slate-900/15'
+                          : 'bg-white/10 text-slate-200 hover:bg-white/18'
+                      }`}
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="submit"
+                      className="flex-1 py-2 rounded-xl text-xs font-semibold bg-[#7da2d9] text-slate-950 hover:bg-[#93b4e4] transition-all active:scale-95"
+                    >
+                      Ajouter
+                    </button>
+                  </div>
+                </div>
+              </form>
             </div>
           )}
         </div>
