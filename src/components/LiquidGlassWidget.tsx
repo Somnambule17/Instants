@@ -405,7 +405,58 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
     const scaleStyle = showTodayBadge ? `scale(${calendar.today.sizeScale / 100})` : undefined;
 
     const cellHeight = isWeekStrip ? Math.max(40, layout.spacing.rowHeight + 12) : layout.spacing.rowHeight;
-    const shownIndicators = dayEvents.slice(0, calendar.indicators.maxPerDay);
+    const indicatorWidth = calendar.indicators.showBars ? 8 : calendar.indicators.dotSize;
+    const indicatorGap = 2;
+    const approxWidgetWidth = Math.min(5, Math.max(2, layout.gridCols)) * 66;
+    const weekColPx = calendar.weekNumbers.enabled && !isCompactWidth ? layout.spacing.weekColWidth : 0;
+    const approxCellWidth = Math.max(
+      14,
+      (approxWidgetWidth - padLeft - padRight - weekColPx) / 7 - 6
+    );
+    const neededIndicatorsWidth =
+      dayEvents.length * indicatorWidth + Math.max(0, dayEvents.length - 1) * indicatorGap;
+    const showCountBubble =
+      hasEvents &&
+      (dayEvents.length > calendar.indicators.maxPerDay || neededIndicatorsWidth > approxCellWidth);
+    const getBadgeTextColor = (hexRaw: string): string => {
+      const hex = hexRaw.replace('#', '');
+      const full = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex;
+      if (full.length < 6) return '#ffffff';
+      const r = parseInt(full.slice(0, 2), 16) || 0;
+      const g = parseInt(full.slice(2, 4), 16) || 0;
+      const b = parseInt(full.slice(4, 6), 16) || 0;
+      return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62 ? '#0f172a' : '#ffffff';
+    };
+    const renderIndicatorContent = () => {
+      if (showCountBubble) {
+        const bubbleColor = getEventColor(dayEvents[0]);
+        return (
+          <span
+            className="inline-flex items-center justify-center rounded-full px-1 leading-none tabular-nums font-bold"
+            style={{
+              minWidth: 13,
+              height: 13,
+              fontSize: 8.5,
+              backgroundColor: bubbleColor,
+              color: getBadgeTextColor(bubbleColor),
+            }}
+          >
+            {dayEvents.length}
+          </span>
+        );
+      }
+      return dayEvents.map((ev) => (
+        <span
+          key={ev.id}
+          style={{
+            width: calendar.indicators.showBars ? 8 : calendar.indicators.dotSize,
+            height: calendar.indicators.showBars ? calendar.indicators.barHeight : calendar.indicators.dotSize,
+            borderRadius: 9999,
+            backgroundColor: getEventColor(ev),
+          }}
+        />
+      ));
+    };
 
     return (
       <button
@@ -431,17 +482,7 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
         {/* Top indicators */}
         {hasEvents && calendar.indicators.position === 'top' && (calendar.indicators.showDots || calendar.indicators.showBars) && (
           <div className="absolute top-0.5 flex items-center justify-center gap-0.5 px-0.5 max-w-full">
-            {shownIndicators.map((ev) => (
-              <span
-                key={ev.id}
-                style={{
-                  width: calendar.indicators.showBars ? 8 : calendar.indicators.dotSize,
-                  height: calendar.indicators.showBars ? calendar.indicators.barHeight : calendar.indicators.dotSize,
-                  borderRadius: 9999,
-                  backgroundColor: getEventColor(ev),
-                }}
-              />
-            ))}
+            {renderIndicatorContent()}
           </div>
         )}
 
@@ -477,14 +518,14 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
           </span>
         )}
 
-        {/* Custom badge count */}
-        {calendar.indicators.showCustomBadge && dayEvents.length > 2 && !calendar.indicators.showDots && (
+        {/* Custom badge count (only when dots are disabled so we never duplicate the count bubble) */}
+        {calendar.indicators.showCustomBadge && dayEvents.length > 2 && !calendar.indicators.showDots && !showCountBubble && (
           <span
             className="absolute top-0.5 right-0.5 rounded-full px-1 leading-tight tabular-nums font-semibold"
             style={{
               fontSize: 7.5,
               backgroundColor: getEventColor(dayEvents[0]),
-              color: '#ffffff',
+              color: getBadgeTextColor(getEventColor(dayEvents[0])),
             }}
           >
             {dayEvents.length}
@@ -494,30 +535,35 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
         {/* Bottom indicators */}
         {hasEvents && calendar.indicators.position === 'bottom' && (calendar.indicators.showDots || calendar.indicators.showBars) && (
           <div className="flex items-center justify-center gap-0.5 mt-0.5 px-0.5 max-w-full">
-            {shownIndicators.map((ev) => (
-              <span
-                key={ev.id}
-                style={{
-                  width: calendar.indicators.showBars ? 8 : calendar.indicators.dotSize,
-                  height: calendar.indicators.showBars ? calendar.indicators.barHeight : calendar.indicators.dotSize,
-                  borderRadius: 9999,
-                  backgroundColor: getEventColor(ev),
-                }}
-              />
-            ))}
+            {renderIndicatorContent()}
           </div>
         )}
 
         {/* Side indicator */}
         {hasEvents && calendar.indicators.position === 'side' && (
-          <span
-            className="absolute right-0.5 top-1/2 -translate-y-1/2 rounded-full"
-            style={{
-              width: Math.max(2, calendar.indicators.dotSize - 1),
-              height: Math.max(8, cellHeight * 0.42),
-              backgroundColor: getEventColor(dayEvents[0]),
-            }}
-          />
+          showCountBubble ? (
+            <span
+              className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center rounded-full px-1 leading-none tabular-nums font-bold"
+              style={{
+                minWidth: 12,
+                height: 12,
+                fontSize: 8,
+                backgroundColor: getEventColor(dayEvents[0]),
+                color: getBadgeTextColor(getEventColor(dayEvents[0])),
+              }}
+            >
+              {dayEvents.length}
+            </span>
+          ) : (
+            <span
+              className="absolute right-0.5 top-1/2 -translate-y-1/2 rounded-full"
+              style={{
+                width: Math.max(2, calendar.indicators.dotSize - 1),
+                height: Math.max(8, cellHeight * 0.42),
+                backgroundColor: getEventColor(dayEvents[0]),
+              }}
+            />
+          )
         )}
       </button>
     );

@@ -1022,20 +1022,39 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                           />
                         );
                       })}
-                      <label
-                        title="Couleur personnalisée"
-                        className={`w-6 h-6 rounded-full overflow-hidden border cursor-pointer flex items-center justify-center ${
-                          wallpaper.isLight ? 'border-slate-900/20' : 'border-white/30'
-                        }`}
-                        style={{ backgroundColor: newColor }}
-                      >
-                        <input
-                          type="color"
-                          value={newColor}
-                          onChange={(e) => setNewColor(e.target.value)}
-                          className="w-8 h-8 opacity-0 cursor-pointer"
-                        />
-                      </label>
+                      {(() => {
+                        const isCustomColor = !EVENT_COLOR_SWATCHES.some(
+                          (swatch) => swatch.toLowerCase() === newColor.toLowerCase()
+                        );
+                        return (
+                          <label
+                            title="Palette de couleurs personnalisée"
+                            aria-label="Ouvrir la palette de couleurs"
+                            className={`relative w-6 h-6 rounded-full overflow-hidden cursor-pointer flex items-center justify-center transition-all active:scale-90 ${
+                              isCustomColor
+                                ? wallpaper.isLight
+                                  ? 'ring-2 ring-slate-900 scale-110 shadow-md'
+                                  : 'ring-2 ring-white scale-110 shadow-md'
+                                : 'ring-1 ring-white/40 hover:scale-105'
+                            }`}
+                            style={{
+                              background:
+                                'conic-gradient(from 0deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff2d55, #ff3b30)',
+                            }}
+                          >
+                            <span
+                              className="w-2.5 h-2.5 rounded-full border border-white/90 shadow-sm pointer-events-none"
+                              style={{ backgroundColor: isCustomColor ? newColor : '#ffffff' }}
+                            />
+                            <input
+                              type="color"
+                              value={newColor}
+                              onChange={(e) => setNewColor(e.target.value)}
+                              className="absolute inset-0 w-8 h-8 opacity-0 cursor-pointer"
+                            />
+                          </label>
+                        );
+                      })()}
                     </div>
                   </div>
 

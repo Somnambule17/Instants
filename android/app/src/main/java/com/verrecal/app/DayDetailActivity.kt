@@ -44,6 +44,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -51,6 +53,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +69,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.verrecal.app.data.CalendarRepository
 import com.verrecal.app.data.ConfigStore
 import com.verrecal.app.data.DeviceCalendar
@@ -85,6 +89,31 @@ private val EVENT_COLOR_SWATCHES = listOf(
     0xFFFB7185.toInt(),
     0xFFF472B6.toInt(),
     0xFF22D3EE.toInt()
+)
+
+private val RAINBOW_SWEEP_COLORS = listOf(
+    Color(0xFFFF3B30),
+    Color(0xFFFF9500),
+    Color(0xFFFFCC00),
+    Color(0xFF34C759),
+    Color(0xFF00C7BE),
+    Color(0xFF007AFF),
+    Color(0xFFAF52DE),
+    Color(0xFFFF2D55),
+    Color(0xFFFF3B30)
+)
+
+private val EXTRA_PALETTE_SWATCHES = listOf(
+    0xFFEF4444.toInt(),
+    0xFFF97316.toInt(),
+    0xFFEAB308.toInt(),
+    0xFF84CC16.toInt(),
+    0xFF10B981.toInt(),
+    0xFF06B6D4.toInt(),
+    0xFF3B82F6.toInt(),
+    0xFF6366F1.toInt(),
+    0xFFA855F7.toInt(),
+    0xFFEC4899.toInt()
 )
 
 private val RECURRENCE_OPTIONS: List<Pair<String?, String>> = listOf(
@@ -264,6 +293,7 @@ private fun DayDetailPopupScreen(
     var formLocation by remember { mutableStateOf("") }
     var formDescription by remember { mutableStateOf("") }
     var formColor by remember { mutableIntStateOf(EVENT_COLOR_SWATCHES.first()) }
+    var showColorPicker by remember { mutableStateOf(false) }
     var formRrule by remember { mutableStateOf<String?>(null) }
     var originalRrule by remember { mutableStateOf<String?>(null) }
     var rruleModified by remember { mutableStateOf(false) }
@@ -859,20 +889,22 @@ private fun DayDetailPopupScreen(
                         // Color swatches
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "Couleur",
+                                text = "Couleur de l’événement",
                                 color = subColor,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium
                             )
+                            val isCustomColor = formColor !in EVENT_COLOR_SWATCHES
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 EVENT_COLOR_SWATCHES.forEach { swatchInt ->
                                     val selected = formColor == swatchInt
                                     Box(
                                         modifier = Modifier
-                                            .size(28.dp)
+                                            .size(26.dp)
                                             .clip(CircleShape)
                                             .background(Color(swatchInt))
                                             .then(
@@ -883,6 +915,28 @@ private fun DayDetailPopupScreen(
                                                 }
                                             )
                                             .clickable { formColor = swatchInt }
+                                    )
+                                }
+                                // Last bubble: rainbow circle to open the full color palette
+                                Box(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(Brush.sweepGradient(RAINBOW_SWEEP_COLORS))
+                                        .border(
+                                            width = if (isCustomColor) 2.5.dp else 1.dp,
+                                            color = if (isCustomColor) titleColor else Color.White.copy(alpha = 0.55f),
+                                            shape = CircleShape
+                                        )
+                                        .clickable { showColorPicker = true },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isCustomColor) Color(formColor) else Color.White)
+                                            .border(1.dp, Color.White.copy(alpha = 0.9f), CircleShape)
                                     )
                                 }
                             }
@@ -1270,4 +1324,232 @@ private fun DayDetailPopupScreen(
             }
         }
     }
+
+    if (showColorPicker) {
+        ColorPaletteDialog(
+            initialColor = formColor,
+            isLightTheme = isLightTheme,
+            titleColor = titleColor,
+            subColor = subColor,
+            dividerColor = dividerColor,
+            accentBlue = accentBlue,
+            cardBrush = cardBrush,
+            onDismiss = { showColorPicker = false },
+            onSelectColor = { picked ->
+                formColor = picked
+                showColorPicker = false
+            }
+        )
+    }
 }
+
+@Composable
+private fun ColorPaletteDialog(
+    initialColor: Int,
+    isLightTheme: Boolean,
+    titleColor: Color,
+    subColor: Color,
+    dividerColor: Color,
+    accentBlue: Color,
+    cardBrush: Brush,
+    onDismiss: () -> Unit,
+    onSelectColor: (Int) -> Unit
+) {
+    val initialHsv = remember(initialColor) {
+        FloatArray(3).also { android.graphics.Color.colorToHSV(initialColor, it) }
+    }
+    var hue by remember(initialColor) { mutableFloatStateOf(initialHsv[0]) }
+    var sat by remember(initialColor) { mutableFloatStateOf(initialHsv[1]) }
+    var value by remember(initialColor) { mutableFloatStateOf(initialHsv[2].coerceAtLeast(0.15f)) }
+
+    val previewInt = android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, value))
+    val previewColor = Color(previewInt)
+    val hexLabel = String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and previewInt)
+    val pureHueColor = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, 1f)))
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            border = BorderStroke(1.dp, dividerColor)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(cardBrush)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(previewColor)
+                            .border(2.dp, titleColor.copy(alpha = 0.3f), CircleShape)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Palette de couleurs",
+                            color = titleColor,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = hexLabel,
+                            color = subColor,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+
+                // Hue slider
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    Text("Teinte", color = subColor, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(12.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Brush.horizontalGradient(RAINBOW_SWEEP_COLORS))
+                        )
+                        Slider(
+                            value = hue,
+                            onValueChange = { hue = it },
+                            valueRange = 0f..360f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = pureHueColor,
+                                activeTrackColor = Color.Transparent,
+                                inactiveTrackColor = Color.Transparent
+                            )
+                        )
+                    }
+                }
+
+                // Saturation slider
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    Text("Saturation", color = subColor, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(10.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(Brush.horizontalGradient(listOf(Color.White, pureHueColor)))
+                        )
+                        Slider(
+                            value = sat,
+                            onValueChange = { sat = it },
+                            valueRange = 0f..1f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = previewColor,
+                                activeTrackColor = Color.Transparent,
+                                inactiveTrackColor = Color.Transparent
+                            )
+                        )
+                    }
+                }
+
+                // Brightness slider
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    Text("Luminosité", color = subColor, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(10.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            Color.Black,
+                                            Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, 1f)))
+                                        )
+                                    )
+                                )
+                        )
+                        Slider(
+                            value = value,
+                            onValueChange = { value = it },
+                            valueRange = 0.15f..1f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = previewColor,
+                                activeTrackColor = Color.Transparent,
+                                inactiveTrackColor = Color.Transparent
+                            )
+                        )
+                    }
+                }
+
+                // Quick extra palette row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    EXTRA_PALETTE_SWATCHES.forEach { swatchInt ->
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(Color(swatchInt))
+                                .border(
+                                    width = if (previewInt == swatchInt) 2.dp else 0.5.dp,
+                                    color = if (previewInt == swatchInt) titleColor else Color.White.copy(alpha = 0.25f),
+                                    shape = CircleShape
+                                )
+                                .clickable {
+                                    val arr = FloatArray(3)
+                                    android.graphics.Color.colorToHSV(swatchInt, arr)
+                                    hue = arr[0]
+                                    sat = arr[1]
+                                    value = arr[2]
+                                }
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, dividerColor)
+                    ) {
+                        Text("Annuler", color = subColor, fontSize = 12.sp)
+                    }
+                    Button(
+                        onClick = { onSelectColor(previewInt) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accentBlue,
+                            contentColor = Color(0xFF0B0E14)
+                        )
+                    ) {
+                        Text("Choisir", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+

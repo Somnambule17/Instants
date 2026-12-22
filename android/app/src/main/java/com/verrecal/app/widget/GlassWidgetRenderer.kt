@@ -413,18 +413,48 @@ object GlassWidgetRenderer {
 
                 canvas.drawText(d.dayOfMonth.toString(), cx, rowCenterY + dp(4f), datePaint)
 
-                // Colored event dots beneath date
+                // Colored event dots beneath date, or colored count bubble when too many events / not enough space
                 if (dayEvs.isNotEmpty() && config.calendar.indicators.showDots && cellH >= dp(26f)) {
-                    val dots = dayEvs.take(config.calendar.indicators.maxPerDay)
                     val dotR = dp(config.calendar.indicators.dotSize / 2f)
                     val gap = dp(3f)
-                    val totalW = dots.size * (dotR * 2) + (dots.size - 1) * gap
-                    var dx = cx - totalW / 2f + dotR
-                    val dy = rowCenterY + dp(9f)
-                    for (ev in dots) {
-                        dotPaint.color = if (ev.color != 0) ev.color else Color.parseColor("#60a5fa")
-                        canvas.drawCircle(dx, dy, dotR, dotPaint)
-                        dx += dotR * 2 + gap
+                    val neededW = dayEvs.size * (dotR * 2) + (dayEvs.size - 1) * gap
+                    val availableW = max(dp(12f), dayColW - dp(6f))
+                    val showCountBubble = dayEvs.size > config.calendar.indicators.maxPerDay || neededW > availableW
+
+                    if (showCountBubble) {
+                        val badgeColor = if (dayEvs.first().color != 0) dayEvs.first().color else Color.parseColor("#60a5fa")
+                        val badgeH = max(dp(11f), dotR * 2.9f)
+                        val countLabel = dayEvs.size.toString()
+                        val badgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = if (computeColorLuminance(badgeColor) > 0.62f) {
+                                Color.parseColor("#0f172a")
+                            } else {
+                                Color.WHITE
+                            }
+                            textSize = badgeH * 0.68f
+                            textAlign = Paint.Align.CENTER
+                            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                        }
+                        val badgeW = max(badgeH, badgeTextPaint.measureText(countLabel) + badgeH * 0.58f)
+                        val dy = min(rowTop + cellH - badgeH / 2f - dp(1.5f), rowCenterY + dp(11f))
+                        dotPaint.color = badgeColor
+                        canvas.drawRoundRect(
+                            RectF(cx - badgeW / 2f, dy - badgeH / 2f, cx + badgeW / 2f, dy + badgeH / 2f),
+                            badgeH / 2f,
+                            badgeH / 2f,
+                            dotPaint
+                        )
+                        val textY = dy - (badgeTextPaint.descent() + badgeTextPaint.ascent()) / 2f
+                        canvas.drawText(countLabel, cx, textY, badgeTextPaint)
+                    } else {
+                        val totalW = neededW
+                        var dx = cx - totalW / 2f + dotR
+                        val dy = min(rowTop + cellH - dotR - dp(1.5f), rowCenterY + dp(9f))
+                        for (ev in dayEvs) {
+                            dotPaint.color = if (ev.color != 0) ev.color else Color.parseColor("#60a5fa")
+                            canvas.drawCircle(dx, dy, dotR, dotPaint)
+                            dx += dotR * 2 + gap
+                        }
                     }
                 }
             }
