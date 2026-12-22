@@ -27,6 +27,7 @@ import {
   ContentBlockId,
   DateShape,
   EventFieldId,
+  FontStylePreset,
   GlassStyle,
   IndicatorPosition,
   SavedPalette,
@@ -41,6 +42,7 @@ import { PhotoCropModal } from './PhotoCropModal';
 import {
   BLUR_PRESET_VALUES,
   CALENDAR_SOURCES,
+  FONT_STYLE_OPTIONS,
   PRESET_CONFIGS,
   createDefaultWidgetConfig,
 } from '../data/calendarData';
@@ -88,7 +90,7 @@ const AccordionSection: React.FC<{
 }> = ({ title, subtitle, defaultOpen = false, action, children }) => {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="rounded-2xl bg-gradient-to-b from-[#161d29] to-[#121822] border border-white/[0.08] hover:border-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_8px_24px_-16px_rgba(0,0,0,0.65)] overflow-hidden transition-all duration-200">
+    <div className="rounded-2xl bg-gradient-to-b from-[#161d29] to-[#121822] border border-white/[0.08] hover:border-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_8px_24px_-16px_rgba(0,0,0,0.65)] overflow-hidden transition-colors duration-150 [contain:layout_style]">
       <div className="flex items-center justify-between gap-2 px-4 py-3.5">
         <button
           type="button"
@@ -482,6 +484,13 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             );
           })}
         </div>
+        <p className="text-[11px] text-slate-400 px-1 leading-snug">
+          {tab === 'glass' && 'Apparence du verre, photo de fond et thèmes rapides.'}
+          {tab === 'calendar' && 'Dates, pastilles multicolores, jours fériés et navigation.'}
+          {tab === 'layout' && 'Disposition des blocs, espacements et dimensions.'}
+          {tab === 'sync' && 'Agendas Google, notifications et tâches.'}
+          {tab === 'presets' && 'Palettes enregistrées et fichier JSON pour Android.'}
+        </p>
       </div>
 
       {/* Scrollable collapsible accordion body */}
@@ -896,6 +905,92 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         {/* TAB 2: CALENDAR */}
         {tab === 'calendar' && (
           <>
+            <AccordionSection
+              title="Polices indépendantes"
+              subtitle="Mois, jours, semaine et n° de semaine"
+              defaultOpen
+            >
+              {(
+                [
+                  {
+                    label: 'Mois (en-tête)',
+                    value: (config.calendar.colors.headerFont || 'default') as FontStylePreset,
+                    sample: 'Janvier',
+                    onSelect: (headerFont: FontStylePreset) =>
+                      onChange((p) => ({
+                        ...p,
+                        calendar: { ...p.calendar, colors: { ...p.calendar.colors, headerFont } },
+                      })),
+                  },
+                  {
+                    label: 'Jours (chiffres)',
+                    value: (config.calendar.dates.fontFamily || 'default') as FontStylePreset,
+                    sample: '24',
+                    onSelect: (fontFamily: FontStylePreset) =>
+                      onChange((p) => ({
+                        ...p,
+                        calendar: { ...p.calendar, dates: { ...p.calendar.dates, fontFamily } },
+                      })),
+                  },
+                  {
+                    label: 'Semaine (Lun, Mar…)',
+                    value: (config.calendar.weekdays.fontFamily || 'default') as FontStylePreset,
+                    sample: 'Lun',
+                    onSelect: (fontFamily: FontStylePreset) =>
+                      onChange((p) => ({
+                        ...p,
+                        calendar: { ...p.calendar, weekdays: { ...p.calendar.weekdays, fontFamily } },
+                      })),
+                  },
+                  {
+                    label: 'Numéros de semaine',
+                    value: (config.calendar.weekNumbers.fontFamily || 'default') as FontStylePreset,
+                    sample: 'S42',
+                    onSelect: (fontFamily: FontStylePreset) =>
+                      onChange((p) => ({
+                        ...p,
+                        calendar: { ...p.calendar, weekNumbers: { ...p.calendar.weekNumbers, fontFamily } },
+                      })),
+                  },
+                ]
+              ).map((group) => (
+                <div key={group.label} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-medium text-slate-300">{group.label}</span>
+                    <span className="text-slate-400">
+                      {FONT_STYLE_OPTIONS.find((o) => o.id === group.value)?.label || 'Moderne'}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {FONT_STYLE_OPTIONS.map((opt) => {
+                      const active = group.value === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => group.onSelect(opt.id)}
+                          className={`px-2 py-1 rounded-lg text-[10.5px] border transition-colors ${
+                            active
+                              ? 'bg-[#7da2d9]/25 border-[#7da2d9] text-white'
+                              : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/[0.08]'
+                          }`}
+                          style={{
+                            fontFamily: opt.fontFamily,
+                            fontStyle: opt.fontStyle,
+                            fontWeight: opt.fontWeight ?? (active ? 600 : 400),
+                            letterSpacing: opt.letterSpacing,
+                          }}
+                          title={`${opt.label} (${group.sample})`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </AccordionSection>
+
             <AccordionSection title="Dates & jour actuel" defaultOpen>
               <SegmentedRow<DateShape>
                 value={config.calendar.dates.shape}

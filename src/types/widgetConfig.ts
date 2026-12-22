@@ -60,12 +60,22 @@ export interface GlassConfig {
   bgImageLuminance?: number; // 0-1 average perceived brightness
 }
 
+export type FontStylePreset =
+  | 'default'
+  | 'sans'
+  | 'serif'
+  | 'mono'
+  | 'italic'
+  | 'bold'
+  | 'condensed';
+
 export interface DateAppearanceConfig {
   shape: DateShape;
   cornerRadius: number;
   bgColor: string;
   textColor: string;
   fontSize: number; // 10-18 px
+  fontFamily?: FontStylePreset;
   borderEnabled: boolean;
   borderColor: string;
   borderWidth: number;
@@ -94,6 +104,7 @@ export interface WeekdayHeaderConfig {
   format: WeekdayFormat;
   fontSize: number; // 8-14 px
   fontWeight: 400 | 500 | 600 | 700;
+  fontFamily?: FontStylePreset;
   color: string;
   letterSpacing: number; // 0-3 px
   align: TextAlignMode;
@@ -110,6 +121,7 @@ export interface WeekNumbersConfig {
   enabled: boolean;
   position: WeekNumberPosition;
   fontSize: number; // 8-12 px
+  fontFamily?: FontStylePreset;
   color: string;
   style: WeekNumberStyle;
 }
@@ -142,6 +154,7 @@ export interface TodayHighlightConfig {
 
 export interface CalendarColorsConfig {
   headerColor: string;
+  headerFont?: FontStylePreset;
   subtitleColor: string;
   outOfMonthColor: string;
   paletteSource: PaletteSource;

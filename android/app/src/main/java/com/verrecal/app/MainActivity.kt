@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -34,9 +35,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -55,17 +55,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -73,6 +76,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -126,6 +133,16 @@ private val NOTIFICATION_OFFSETS = listOf(
 )
 
 private val ALL_DAY_NOTIFY_HOURS = listOf(8, 9, 10, 18)
+
+private val FONT_STYLE_OPTIONS = listOf(
+    "default" to "Moderne",
+    "sans" to "Épurée",
+    "serif" to "Classique",
+    "mono" to "Machine",
+    "italic" to "Italique",
+    "bold" to "Gras",
+    "condensed" to "Condensée"
+)
 
 private data class QuickTheme(
     val id: String,
@@ -455,8 +472,10 @@ private fun saveCroppedBackground(
 @Composable
 private fun VerreCalEditorScreen() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var config by remember { mutableStateOf(ConfigStore.loadConfig(context)) }
     var hasPermission by remember { mutableStateOf(CalendarRepository.hasCalendarPermission(context)) }
+    var activeTab by remember { mutableIntStateOf(0) }
     var jsonInput by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf<String?>(null) }
     var bgRevision by remember { mutableIntStateOf(0) }
@@ -467,9 +486,11 @@ private fun VerreCalEditorScreen() {
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasPermission = granted
-        CalendarWidgetProvider.updateAllWidgets(context)
-        if (granted) {
-            NotificationScheduler.scheduleUpcoming(context, config)
+        scope.launch(Dispatchers.IO) {
+            CalendarWidgetProvider.updateAllWidgets(context)
+            if (granted) {
+                NotificationScheduler.scheduleUpcoming(context, config)
+            }
         }
     }
 
@@ -481,8 +502,10 @@ private fun VerreCalEditorScreen() {
                 sources = config.sources.copy(notificationsEnabled = true)
             )
             config = updated
-            NotificationScheduler.scheduleUpcoming(context, updated)
             feedback = "Notifications activées."
+            scope.launch(Dispatchers.IO) {
+                NotificationScheduler.scheduleUpcoming(context, updated)
+            }
         } else {
             val updated = config.copy(
                 sources = config.sources.copy(notificationsEnabled = false)
@@ -496,80 +519,209 @@ private fun VerreCalEditorScreen() {
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
-            decodeSampledBitmap(context, uri)?.let { bmp ->
-                cropSourceBitmap = bmp
-                showCropDialog = true
-            } ?: run {
-                feedback = "Impossible de lire cette image."
+            scope.launch {
+                val bmp = withContext(Dispatchers.IO) {
+                    decodeSampledBitmap(context, uri)
+                }
+                if (bmp != null) {
+                    cropSourceBitmap = bmp
+                    showCropDialog = true
+                } else {
+                    feedback = "Impossible de lire cette image."
+                }
             }
         }
     }
 
-    val deviceCalendars = remember(hasPermission) {
-        if (hasPermission) CalendarRepository.queryCalendars(context) else emptyList()
+    var deviceCalendars by remember { mutableStateOf<List<com.verrecal.app.data.DeviceCalendar>>(emptyList()) }
+    LaunchedEffect(hasPermission) {
+        deviceCalendars = if (hasPermission) {
+            withContext(Dispatchers.IO) { CalendarRepository.queryCalendars(context) }
+        } else {
+            emptyList()
+        }
+    }
+    val allCalendarIds = remember(deviceCalendars) { deviceCalendars.map { it.id } }
+
+    var previewBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(config, hasPermission, bgRevision) {
+        // Light debounce avoids queuing heavy bitmap renders while dragging sliders
+        if (previewBitmap != null) delay(50L)
+        val rendered = withContext(Dispatchers.Default) {
+            GlassWidgetRenderer.render(context, config, 720, 595, 0).asImageBitmap()
+        }
+        previewBitmap = rendered
     }
 
-    val previewBitmap = remember(config, hasPermission, bgRevision) {
-        GlassWidgetRenderer.render(context, config, 920, 760, 0).asImageBitmap()
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val cardColors = remember(surfaceColor) {
+        CardDefaults.cardColors(containerColor = surfaceColor)
     }
-
-    val cardColors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    val cardBorder = BorderStroke(1.dp, Color(0x18FFFFFF))
-    val switchColors = SwitchDefaults.colors(
-        checkedThumbColor = Color.White,
-        checkedTrackColor = Color(0xFF7DA2D9),
-        uncheckedThumbColor = Color(0xFFCBD5E1),
-        uncheckedTrackColor = Color(0xFF263042)
-    )
+    val cardBorder = remember { BorderStroke(1.dp, Color(0x18FFFFFF)) }
+    val switchColors = remember {
+        SwitchDefaults.colors(
+            checkedThumbColor = Color.White,
+            checkedTrackColor = Color(0xFF7DA2D9),
+            uncheckedThumbColor = Color(0xFFCBD5E1),
+            uncheckedTrackColor = Color(0xFF263042)
+        )
+    }
+    val rainbowBrush = remember {
+        Brush.horizontalGradient(
+            listOf(
+                Color(0xFFFF3B30),
+                Color(0xFFFF9500),
+                Color(0xFFFACC15),
+                Color(0xFF22C55E),
+                Color(0xFF06B6D4),
+                Color(0xFF3B82F6),
+                Color(0xFFA855F7),
+                Color(0xFFEC4899)
+            )
+        )
+    }
+    val rainbowWheel = remember {
+        Brush.sweepGradient(
+            listOf(
+                Color(0xFFFF3B30),
+                Color(0xFFFF9500),
+                Color(0xFFFACC15),
+                Color(0xFF22C55E),
+                Color(0xFF06B6D4),
+                Color(0xFF3B82F6),
+                Color(0xFFA855F7),
+                Color(0xFFEC4899),
+                Color(0xFFFF3B30)
+            )
+        )
+    }
     val widgetAspectRatio = (config.layout.gridCols * 66f) / (config.layout.gridRows * 92f).coerceAtLeast(1f)
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = "VerreCal",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = "Personnalisation Liquid Glass et synchronisation Google Agenda.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+    val tabItems = remember {
+        listOf(
+            "Style" to "Apparence, photo et couleurs",
+            "Agendas" to "Calendriers, synchro et rappels",
+            "Avancé" to "Importation et astuces"
+        )
+    }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            colors = cardColors,
-            border = cardBorder
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Fixed clean top bar: title + live preview + 3 clear tabs
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Image(
-                bitmap = previewBitmap,
-                contentDescription = "Aperçu du widget VerreCal",
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Instants",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = tabItems[activeTab].second,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = cardColors,
+                border = cardBorder
+            ) {
+                val bmpPreview = previewBitmap
+                if (bmpPreview != null) {
+                    Image(
+                        bitmap = bmpPreview,
+                        contentDescription = "Aperçu du widget Instants",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(210.dp)
+                            .padding(10.dp)
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(210.dp)
+                            .padding(10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Chargement de l’aperçu…",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // Segmented 3-tab navigation bar
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(260.dp)
-                    .padding(12.dp)
-            )
-        }
-
-        if (!hasPermission) {
-            OutlinedButton(
-                onClick = { permLauncher.launch(Manifest.permission.READ_CALENDAR) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF0E141D))
+                    .border(1.dp, Color(0x18FFFFFF), RoundedCornerShape(16.dp))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text("Autoriser l'accès aux calendriers Android")
+                tabItems.forEachIndexed { idx, (label, _) ->
+                    val selected = activeTab == idx
+                    val showPermDot = idx == 1 && !hasPermission
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) Color(0xFF223047) else Color.Transparent)
+                            .border(
+                                width = if (selected) 1.dp else 0.dp,
+                                color = if (selected) Color(0x337DA2D9) else Color.Transparent,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clickable { activeTab = idx }
+                            .padding(vertical = 9.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (selected) Color.White else Color(0xFF94A3B8),
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                            )
+                            if (showPermDot) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFF59E0B))
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        // Ready-made one-click themes card
+        // Scrollable content scoped to the selected tab
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            if (activeTab == 0) {
+                // Ready-made one-click themes card
+                item(key = "themes") {
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
@@ -622,7 +774,10 @@ private fun VerreCalEditorScreen() {
             }
         }
 
+        }
+
         // Background photo card with dedicated cropper dialog
+        item(key = "photo") {
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
@@ -663,15 +818,19 @@ private fun VerreCalEditorScreen() {
                     if (config.glass.bgImagePath != null) {
                         OutlinedButton(
                             onClick = {
-                                config.glass.bgImagePath?.let { File(it).delete() }
+                                val oldPath = config.glass.bgImagePath
                                 val updated = config.copy(
                                     glass = config.glass.copy(bgImagePath = null)
                                 )
                                 config = updated
-                                ConfigStore.saveConfig(context, updated)
-                                CalendarWidgetProvider.updateAllWidgets(context)
+                                GlassWidgetRenderer.invalidateBgCache()
                                 bgRevision++
                                 feedback = "Photo d’arrière-plan retirée."
+                                scope.launch(Dispatchers.IO) {
+                                    oldPath?.let { File(it).delete() }
+                                    ConfigStore.saveConfig(context, updated)
+                                    CalendarWidgetProvider.updateAllWidgets(context)
+                                }
                             },
                             shape = RoundedCornerShape(12.dp)
                         ) {
@@ -734,9 +893,52 @@ private fun VerreCalEditorScreen() {
             }
         }
 
-        // Device calendars selection card
-        if (hasPermission && deviceCalendars.isNotEmpty()) {
-            Card(
+        }
+
+        // Glass & Calendar appearance card (moved inside Style tab right after Photo)
+        } else if (activeTab == 1) {
+            if (!hasPermission) {
+                item(key = "permission") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = cardColors,
+                        border = BorderStroke(1.dp, Color(0x55F59E0B))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Accès aux calendriers requis",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Autorisez Instants à lire et modifier vos calendriers pour afficher et synchroniser vos événements.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = { permLauncher.launch(Manifest.permission.READ_CALENDAR) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF7DA2D9),
+                                    contentColor = Color(0xFF0B0E14)
+                                )
+                            ) {
+                                Text("Autoriser les calendriers")
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Device calendars selection card
+            if (hasPermission && deviceCalendars.isNotEmpty()) {
+                item(key = "calendars") {
+                    Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
                 colors = cardColors,
@@ -781,7 +983,6 @@ private fun VerreCalEditorScreen() {
                     }
 
                     deviceCalendars.forEach { cal ->
-                        val allIds = deviceCalendars.map { it.id }
                         val checked = config.sources.enabledCalendarIds.isEmpty() ||
                             config.sources.enabledCalendarIds.contains(cal.id)
                         Row(
@@ -793,7 +994,7 @@ private fun VerreCalEditorScreen() {
                                 checked = checked,
                                 onCheckedChange = { isChecked ->
                                     val baseIds = if (config.sources.enabledCalendarIds.isEmpty()) {
-                                        allIds
+                                        allCalendarIds
                                     } else {
                                         config.sources.enabledCalendarIds
                                     }
@@ -802,7 +1003,7 @@ private fun VerreCalEditorScreen() {
                                     } else {
                                         baseIds.filter { it != cal.id }
                                     }
-                                    val normalized = if (nextIds.size == allIds.size) emptyList() else nextIds
+                                    val normalized = if (nextIds.size == allCalendarIds.size) emptyList() else nextIds
                                     config = config.copy(
                                         sources = config.sources.copy(enabledCalendarIds = normalized)
                                     )
@@ -830,10 +1031,12 @@ private fun VerreCalEditorScreen() {
                     }
                 }
             }
+            }
         }
 
         // Sync card
-        Card(
+        item(key = "sync") {
+            Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
             colors = cardColors,
@@ -889,8 +1092,11 @@ private fun VerreCalEditorScreen() {
             }
         }
 
+        }
+
         // Notifications card
-        Card(
+        item(key = "notifications") {
+            Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
             colors = cardColors,
@@ -1026,8 +1232,13 @@ private fun VerreCalEditorScreen() {
             }
         }
 
+        }
+        } // end activeTab == 1
+
+        if (activeTab == 0) {
         // Glass & Calendar card
-        Card(
+        item(key = "appearance") {
+            Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
             colors = cardColors,
@@ -1060,31 +1271,6 @@ private fun VerreCalEditorScreen() {
 
                 // Prominent multicolor ON/OFF toggle
                 val isMulticolorOn = config.calendar.indicators.randomColors
-                val rainbowBrush = Brush.horizontalGradient(
-                    listOf(
-                        Color(0xFFFF3B30),
-                        Color(0xFFFF9500),
-                        Color(0xFFFACC15),
-                        Color(0xFF22C55E),
-                        Color(0xFF06B6D4),
-                        Color(0xFF3B82F6),
-                        Color(0xFFA855F7),
-                        Color(0xFFEC4899)
-                    )
-                )
-                val rainbowWheel = Brush.sweepGradient(
-                    listOf(
-                        Color(0xFFFF3B30),
-                        Color(0xFFFF9500),
-                        Color(0xFFFACC15),
-                        Color(0xFF22C55E),
-                        Color(0xFF06B6D4),
-                        Color(0xFF3B82F6),
-                        Color(0xFFA855F7),
-                        Color(0xFFEC4899),
-                        Color(0xFFFF3B30)
-                    )
-                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1093,13 +1279,16 @@ private fun VerreCalEditorScreen() {
                         .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
                         .clickable {
                             val next = !isMulticolorOn
-                            config = config.copy(
+                            val updated = config.copy(
                                 calendar = config.calendar.copy(
                                     indicators = config.calendar.indicators.copy(randomColors = next)
                                 )
                             )
-                            ConfigStore.saveConfig(context, config)
-                            CalendarWidgetProvider.updateAllWidgets(context)
+                            config = updated
+                            scope.launch(Dispatchers.IO) {
+                                ConfigStore.saveConfig(context, updated)
+                                CalendarWidgetProvider.updateAllWidgets(context)
+                            }
                         }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1227,27 +1416,86 @@ private fun VerreCalEditorScreen() {
             }
         }
 
-        Button(
-            onClick = {
-                ConfigStore.saveConfig(context, config)
-                CalendarWidgetProvider.updateAllWidgets(context)
-                NotificationScheduler.scheduleUpcoming(context, config)
-                feedback = "Réglages, alertes et fréquence de synchronisation appliqués."
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF7DA2D9),
-                contentColor = Color(0xFF0B0E14)
-            )
-        ) {
-            Text("Appliquer et synchroniser")
         }
 
+        // Independent fonts per calendar area
+        item(key = "fonts") {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = cardColors,
+                border = cardBorder
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Polices par zone",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Choisissez un style différent pour le mois, les jours et la semaine.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    FontZoneRow(
+                        label = "Mois (en-tête)",
+                        selectedId = config.calendar.colors.headerFont,
+                        onSelect = { font ->
+                            config = config.copy(
+                                calendar = config.calendar.copy(
+                                    colors = config.calendar.colors.copy(headerFont = font)
+                                )
+                            )
+                        }
+                    )
+                    FontZoneRow(
+                        label = "Jours (chiffres)",
+                        selectedId = config.calendar.dates.fontFamily,
+                        onSelect = { font ->
+                            config = config.copy(
+                                calendar = config.calendar.copy(
+                                    dates = config.calendar.dates.copy(fontFamily = font)
+                                )
+                            )
+                        }
+                    )
+                    FontZoneRow(
+                        label = "Semaine (Lun, Mar…)",
+                        selectedId = config.calendar.weekdays.fontFamily,
+                        onSelect = { font ->
+                            config = config.copy(
+                                calendar = config.calendar.copy(
+                                    weekdays = config.calendar.weekdays.copy(fontFamily = font)
+                                )
+                            )
+                        }
+                    )
+                    FontZoneRow(
+                        label = "Numéros de semaine",
+                        selectedId = config.calendar.weekNumbers.fontFamily,
+                        onSelect = { font ->
+                            config = config.copy(
+                                calendar = config.calendar.copy(
+                                    weekNumbers = config.calendar.weekNumbers.copy(fontFamily = font)
+                                )
+                            )
+                        }
+                    )
+                }
+            }
+        }
+        } // end activeTab == 0
+
+        if (activeTab == 2) {
         // JSON Import Card
-        Card(
+        item(key = "import_json") {
+            Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
             colors = cardColors,
@@ -1258,9 +1506,14 @@ private fun VerreCalEditorScreen() {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Importer widget_config.json",
+                    text = "Importer depuis le studio web",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Collez le contenu du fichier widget_config.json exporté depuis le studio web pour reprendre tout votre design.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedTextField(
                     value = jsonInput,
@@ -1274,11 +1527,13 @@ private fun VerreCalEditorScreen() {
                 OutlinedButton(
                     onClick = {
                         ConfigStore.importJson(context, jsonInput)
-                            .onSuccess {
-                                config = it
-                                CalendarWidgetProvider.updateAllWidgets(context)
-                                NotificationScheduler.scheduleUpcoming(context, it)
+                            .onSuccess { imported ->
+                                config = imported
                                 feedback = "Configuration importée et appliquée."
+                                scope.launch(Dispatchers.IO) {
+                                    CalendarWidgetProvider.updateAllWidgets(context)
+                                    NotificationScheduler.scheduleUpcoming(context, imported)
+                                }
                             }
                             .onFailure {
                                 feedback = "JSON invalide : ${it.message}"
@@ -1291,15 +1546,92 @@ private fun VerreCalEditorScreen() {
                 }
             }
         }
-
-        feedback?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF93C5FD)
-            )
         }
-        Spacer(modifier = Modifier.height(8.dp))
+
+        item(key = "help") {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = cardColors,
+                border = cardBorder
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Comment utiliser le widget",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "• Appuyez sur une date pour consulter, créer, modifier ou supprimer vos événements directement dans Instants.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "• Appuyez sur le bouton + en haut à droite du widget pour ajouter un rendez-vous rapidement.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "• Les changements sont synchronisés automatiquement avec Google Agenda et vos autres agendas Android.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        } // end activeTab == 2
+
+        item(key = "bottom_spacer") {
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+        }
+
+        // Fixed bottom action bar always accessible on every tab
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color(0x18FFFFFF))
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0E131B))
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            feedback?.let { msg ->
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF93C5FD)
+                )
+            }
+            Button(
+                onClick = {
+                    val snapshot = config
+                    feedback = "Réglages appliqués et widget synchronisé."
+                    scope.launch(Dispatchers.IO) {
+                        ConfigStore.saveConfig(context, snapshot)
+                        CalendarWidgetProvider.updateAllWidgets(context)
+                        NotificationScheduler.scheduleUpcoming(context, snapshot)
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF7DA2D9),
+                    contentColor = Color(0xFF0B0E14)
+                )
+            ) {
+                Text("Appliquer au widget", fontWeight = FontWeight.SemiBold)
+            }
+        }
     }
 
     // Dedicated second modal window for cropping the background photo
@@ -1322,12 +1654,15 @@ private fun VerreCalEditorScreen() {
                     )
                 )
                 config = updated
-                ConfigStore.saveConfig(context, updated)
-                CalendarWidgetProvider.updateAllWidgets(context)
+                GlassWidgetRenderer.invalidateBgCache()
                 bgRevision++
                 showCropDialog = false
                 cropSourceBitmap = null
                 feedback = "Photo recadrée et appliquée au calendrier."
+                scope.launch(Dispatchers.IO) {
+                    ConfigStore.saveConfig(context, updated)
+                    CalendarWidgetProvider.updateAllWidgets(context)
+                }
             }
         )
     }
@@ -1342,6 +1677,8 @@ private fun PhotoCropDialog(
     onConfirm: (path: String, opacity: Float, luminance: Float) -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var isSaving by remember { mutableStateOf(false) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var rotation by remember { mutableFloatStateOf(0f) }
     var opacity by remember { mutableFloatStateOf(initialOpacity) }
@@ -1474,19 +1811,26 @@ private fun PhotoCropDialog(
                             Text("Annuler", color = Color(0xFF94A3B8))
                         }
                         Button(
+                            enabled = !isSaving,
                             onClick = {
-                                val saved = saveCroppedBackground(
-                                    context = context,
-                                    source = bitmap,
-                                    stageSize = stageSize,
-                                    aspectRatio = aspectRatio,
-                                    zoom = zoom,
-                                    rotationDeg = rotation,
-                                    offsetX = offsetX,
-                                    offsetY = offsetY
-                                )
-                                if (saved != null) {
-                                    onConfirm(saved.first, opacity, saved.second)
+                                isSaving = true
+                                scope.launch {
+                                    val saved = withContext(Dispatchers.IO) {
+                                        saveCroppedBackground(
+                                            context = context,
+                                            source = bitmap,
+                                            stageSize = stageSize,
+                                            aspectRatio = aspectRatio,
+                                            zoom = zoom,
+                                            rotationDeg = rotation,
+                                            offsetX = offsetX,
+                                            offsetY = offsetY
+                                        )
+                                    }
+                                    isSaving = false
+                                    if (saved != null) {
+                                        onConfirm(saved.first, opacity, saved.second)
+                                    }
                                 }
                             },
                             shape = RoundedCornerShape(12.dp),
@@ -1495,7 +1839,7 @@ private fun PhotoCropDialog(
                                 contentColor = Color(0xFF0B0E14)
                             )
                         ) {
-                            Text("Appliquer")
+                            Text(if (isSaving) "…" else "Appliquer")
                         }
                     }
                 }
@@ -1503,3 +1847,40 @@ private fun PhotoCropDialog(
         }
     }
 }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FontZoneRow(
+    label: String,
+    selectedId: String,
+    onSelect: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FONT_STYLE_OPTIONS.forEach { (id, optLabel) ->
+                val isSelected = selectedId == id
+                FilterChip(
+                    selected = isSelected,
+                    onClick = { onSelect(id) },
+                    label = { Text(optLabel, fontSize = 11.sp) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = Color(0xFF1B2330),
+                        labelColor = Color(0xFFE2E8F0),
+                        selectedContainerColor = Color(0xFF7DA2D9),
+                        selectedLabelColor = Color(0xFF0B0E14)
+                    )
+                )
+            }
+        }
+    }
+}
+

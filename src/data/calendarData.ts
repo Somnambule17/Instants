@@ -562,6 +562,7 @@ export const createDefaultWidgetConfig = (
       bgColor: 'rgba(255,255,255,0)',
       textColor: '#f8fafc',
       fontSize: 12,
+      fontFamily: 'default',
       borderEnabled: false,
       borderColor: 'rgba(255,255,255,0.2)',
       borderWidth: 1,
@@ -588,6 +589,7 @@ export const createDefaultWidgetConfig = (
       format: 'long',
       fontSize: 10,
       fontWeight: 600,
+      fontFamily: 'default',
       color: 'rgba(241,245,249,0.72)',
       letterSpacing: 0.6,
       align: 'center',
@@ -600,6 +602,7 @@ export const createDefaultWidgetConfig = (
     },
     colors: {
       headerColor: '#ffffff',
+      headerFont: 'default',
       subtitleColor: 'rgba(226,232,240,0.78)',
       outOfMonthColor: 'rgba(203,213,225,0.34)',
       paletteSource: 'custom',
@@ -608,6 +611,7 @@ export const createDefaultWidgetConfig = (
       enabled: false,
       position: 'left',
       fontSize: 9,
+      fontFamily: 'default',
       color: 'rgba(203,213,225,0.62)',
       style: 'muted',
     },
@@ -990,4 +994,39 @@ export function getRandomEventColor(seedKey: string): string {
   const idx = (hash >>> 0) % RANDOM_EVENT_PALETTE.length;
   return RANDOM_EVENT_PALETTE[idx];
 }
+
+export interface FontStyleOption {
+  id: 'default' | 'sans' | 'serif' | 'mono' | 'italic' | 'bold' | 'condensed';
+  label: string;
+  fontFamily: string;
+  fontStyle?: 'normal' | 'italic';
+  fontWeight?: number;
+  letterSpacing?: string;
+}
+
+export const FONT_STYLE_OPTIONS: FontStyleOption[] = [
+  { id: 'default', label: 'Moderne', fontFamily: 'var(--font-display), ui-sans-serif, system-ui, sans-serif' },
+  { id: 'sans', label: 'Épurée', fontFamily: 'var(--font-sans), ui-sans-serif, system-ui, sans-serif', fontWeight: 300 },
+  { id: 'serif', label: 'Classique', fontFamily: 'Georgia, "Times New Roman", serif' },
+  { id: 'mono', label: 'Machine', fontFamily: 'var(--font-mono), ui-monospace, monospace' },
+  { id: 'italic', label: 'Italique', fontFamily: 'Georgia, "Times New Roman", serif', fontStyle: 'italic' },
+  { id: 'bold', label: 'Gras', fontFamily: 'var(--font-display), ui-sans-serif, system-ui, sans-serif', fontWeight: 800 },
+  { id: 'condensed', label: 'Condensée', fontFamily: '"Roboto Condensed", "Arial Narrow", ui-sans-serif, sans-serif', letterSpacing: '-0.03em' },
+];
+
+export function getFontStyleCss(id?: string): {
+  fontFamily: string;
+  fontStyle?: 'normal' | 'italic';
+  fontWeight?: number;
+  letterSpacing?: string;
+} {
+  const opt = FONT_STYLE_OPTIONS.find((item) => item.id === id) || FONT_STYLE_OPTIONS[0];
+  return {
+    fontFamily: opt.fontFamily,
+    ...(opt.fontStyle ? { fontStyle: opt.fontStyle } : {}),
+    ...(opt.fontWeight ? { fontWeight: opt.fontWeight } : {}),
+    ...(opt.letterSpacing ? { letterSpacing: opt.letterSpacing } : {}),
+  };
+}
+
 

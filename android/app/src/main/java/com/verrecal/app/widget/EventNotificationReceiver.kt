@@ -48,7 +48,7 @@ class EventNotificationReceiver : BroadcastReceiver() {
         }
 
         val title = intent.getStringExtra(EXTRA_TITLE) ?: "Événement"
-        val body = intent.getStringExtra(EXTRA_BODY) ?: "Rappel VerreCal"
+        val body = intent.getStringExtra(EXTRA_BODY) ?: "Rappel Instants"
         val soundEnabled = intent.getBooleanExtra(EXTRA_SOUND, true)
         val notificationId = intent.getIntExtra(EXTRA_NOTIF_ID, 0)
 
@@ -99,7 +99,7 @@ class EventNotificationReceiver : BroadcastReceiver() {
                         if (soundEnabled) "Rappels d’événements" else "Rappels silencieux",
                         if (soundEnabled) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT
                     ).apply {
-                        description = "Alertes programmées pour les événements VerreCal"
+                        description = "Alertes programmées pour les événements Instants"
                         if (!soundEnabled) {
                             setSound(null, null)
                             enableVibration(false)

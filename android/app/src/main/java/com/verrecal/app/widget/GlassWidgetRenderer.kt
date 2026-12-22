@@ -39,6 +39,19 @@ object GlassWidgetRenderer {
         return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
     }
 
+    private fun resolveTypeface(style: String, defaultBold: Boolean = false): Typeface {
+        val baseStyle = if (defaultBold) Typeface.BOLD else Typeface.NORMAL
+        return when (style) {
+            "sans" -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+            "serif" -> Typeface.create(Typeface.SERIF, baseStyle)
+            "mono" -> Typeface.create(Typeface.MONOSPACE, baseStyle)
+            "italic" -> Typeface.create(Typeface.SERIF, if (defaultBold) Typeface.BOLD_ITALIC else Typeface.ITALIC)
+            "bold" -> Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            "condensed" -> Typeface.create("sans-serif-condensed", baseStyle)
+            else -> Typeface.create(Typeface.DEFAULT, baseStyle)
+        }
+    }
+
     private fun computeColorLuminance(color: Int): Float {
         return (0.299f * Color.red(color) + 0.587f * Color.green(color) + 0.114f * Color.blue(color)) / 255f
     }
@@ -60,6 +73,45 @@ object GlassWidgetRenderer {
             y += sy
         }
         return if (count > 0) sum / count else 0.5f
+    }
+
+    private data class CachedBg(
+        val key: String,
+        val bitmap: Bitmap,
+        val luminance: Float
+    )
+
+    @Volatile
+    private var cachedBg: CachedBg? = null
+    private val bgLock = Any()
+
+    fun invalidateBgCache() {
+        synchronized(bgLock) {
+            cachedBg = null
+        }
+    }
+
+    private fun getCachedBg(bgPath: String): CachedBg? {
+        val bgFile = File(bgPath)
+        if (!bgFile.exists()) return null
+        val key = "$bgPath|${bgFile.lastModified()}|${bgFile.length()}"
+        cachedBg?.let { existing ->
+            if (existing.key == key && !existing.bitmap.isRecycled) return existing
+        }
+        return synchronized(bgLock) {
+            cachedBg?.let { existing ->
+                if (existing.key == key && !existing.bitmap.isRecycled) return@synchronized existing
+            }
+            val decoded = runCatching { BitmapFactory.decodeFile(bgFile.absolutePath) }.getOrNull()
+                ?: return@synchronized null
+            val entry = CachedBg(
+                key = key,
+                bitmap = decoded,
+                luminance = sampleBitmapLuminance(decoded)
+            )
+            cachedBg = entry
+            entry
+        }
     }
 
     fun render(
@@ -86,65 +138,60 @@ object GlassWidgetRenderer {
         val cardRect = RectF(outerMargin, outerMargin, w - outerMargin, h - outerMargin)
         val corner = dp(config.glass.cornerRadius)
 
-        // Optional custom cropped background photo clipped to rounded widget card
+        // Optional custom cropped background photo clipped to rounded widget card (cached in memory)
         val bgPath = config.glass.bgImagePath
         if (!bgPath.isNullOrBlank()) {
-            val bgFile = File(bgPath)
-            if (bgFile.exists()) {
-                runCatching {
-                    BitmapFactory.decodeFile(bgFile.absolutePath)
-                }.getOrNull()?.let { bgBitmap ->
-                    val clipPath = Path().apply {
-                        addRoundRect(cardRect, corner, corner, Path.Direction.CW)
-                    }
-                    canvas.save()
-                    canvas.clipPath(clipPath)
-                    val scale = max(
-                        cardRect.width() / bgBitmap.width.toFloat(),
-                        cardRect.height() / bgBitmap.height.toFloat()
-                    )
-                    val drawW = bgBitmap.width * scale
-                    val drawH = bgBitmap.height * scale
-                    val dest = RectF(
-                        cardRect.centerX() - drawW / 2f,
-                        cardRect.centerY() - drawH / 2f,
-                        cardRect.centerX() + drawW / 2f,
-                        cardRect.centerY() + drawH / 2f
-                    )
-                    val imgOpacity01 = config.glass.bgImageOpacity.coerceIn(0f, 100f) / 100f
-                    val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                        alpha = (imgOpacity01 * 255).toInt()
-                    }
-                    canvas.drawBitmap(bgBitmap, null, dest, imgPaint)
-
-                    // Adaptive auto-contrast scrim based on photo luminance vs theme text brightness
-                    if (config.glass.bgAutoContrast) {
-                        val lum = if (config.glass.bgImageLuminance in 0f..1f) {
-                            config.glass.bgImageLuminance
-                        } else {
-                            sampleBitmapLuminance(bgBitmap)
-                        }
-                        val textLum = computeColorLuminance(
-                            parseHexColor(config.calendar.dates.textColor, Color.WHITE)
-                        )
-                        val expectsLightText = textLum > 0.5f
-                        val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-                        if (expectsLightText && lum > 0.42f) {
-                            val strength = ((lum - 0.42f) / 0.58f).coerceIn(0f, 1f)
-                            val veilAlpha = (0.18f + strength * 0.42f) * imgOpacity01
-                            scrimPaint.color = withAlpha(Color.parseColor("#060a12"), veilAlpha)
-                            canvas.drawRoundRect(cardRect, corner, corner, scrimPaint)
-                        } else if (!expectsLightText && lum < 0.58f) {
-                            val strength = ((0.58f - lum) / 0.58f).coerceIn(0f, 1f)
-                            val veilAlpha = (0.20f + strength * 0.44f) * imgOpacity01
-                            scrimPaint.color = withAlpha(Color.WHITE, veilAlpha)
-                            canvas.drawRoundRect(cardRect, corner, corner, scrimPaint)
-                        }
-                    }
-
-                    canvas.restore()
-                    bgBitmap.recycle()
+            getCachedBg(bgPath)?.let { bgEntry ->
+                val bgBitmap = bgEntry.bitmap
+                val clipPath = Path().apply {
+                    addRoundRect(cardRect, corner, corner, Path.Direction.CW)
                 }
+                canvas.save()
+                canvas.clipPath(clipPath)
+                val scale = max(
+                    cardRect.width() / bgBitmap.width.toFloat(),
+                    cardRect.height() / bgBitmap.height.toFloat()
+                )
+                val drawW = bgBitmap.width * scale
+                val drawH = bgBitmap.height * scale
+                val dest = RectF(
+                    cardRect.centerX() - drawW / 2f,
+                    cardRect.centerY() - drawH / 2f,
+                    cardRect.centerX() + drawW / 2f,
+                    cardRect.centerY() + drawH / 2f
+                )
+                val imgOpacity01 = config.glass.bgImageOpacity.coerceIn(0f, 100f) / 100f
+                val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    alpha = (imgOpacity01 * 255).toInt()
+                }
+                canvas.drawBitmap(bgBitmap, null, dest, imgPaint)
+
+                // Adaptive auto-contrast scrim based on photo luminance vs theme text brightness
+                if (config.glass.bgAutoContrast) {
+                    val lum = if (config.glass.bgImageLuminance in 0f..1f) {
+                        config.glass.bgImageLuminance
+                    } else {
+                        bgEntry.luminance
+                    }
+                    val textLum = computeColorLuminance(
+                        parseHexColor(config.calendar.dates.textColor, Color.WHITE)
+                    )
+                    val expectsLightText = textLum > 0.5f
+                    val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+                    if (expectsLightText && lum > 0.42f) {
+                        val strength = ((lum - 0.42f) / 0.58f).coerceIn(0f, 1f)
+                        val veilAlpha = (0.18f + strength * 0.42f) * imgOpacity01
+                        scrimPaint.color = withAlpha(Color.parseColor("#060a12"), veilAlpha)
+                        canvas.drawRoundRect(cardRect, corner, corner, scrimPaint)
+                    } else if (!expectsLightText && lum < 0.58f) {
+                        val strength = ((0.58f - lum) / 0.58f).coerceIn(0f, 1f)
+                        val veilAlpha = (0.20f + strength * 0.44f) * imgOpacity01
+                        scrimPaint.color = withAlpha(Color.WHITE, veilAlpha)
+                        canvas.drawRoundRect(cardRect, corner, corner, scrimPaint)
+                    }
+                }
+
+                canvas.restore()
             }
         }
 
@@ -276,7 +323,7 @@ object GlassWidgetRenderer {
             color = headerColor
             textSize = dp(14.5f)
             textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = resolveTypeface(config.calendar.colors.headerFont, defaultBold = true)
         }
         val monthTitle = if (viewDate.monthValue == 1) {
             "${FrenchCalendarUtils.MONTH_NAMES_FR[0]} ${viewDate.year}"
@@ -330,7 +377,7 @@ object GlassWidgetRenderer {
                 color = parseHexColor(config.calendar.weekdays.color, subtitleColor)
                 textSize = dp(config.calendar.weekdays.fontSize)
                 textAlign = Paint.Align.CENTER
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                typeface = resolveTypeface(config.calendar.weekdays.fontFamily, defaultBold = true)
             }
             val labels = when (config.calendar.weekdays.format) {
                 "short" -> FrenchCalendarUtils.WEEKDAYS_SHORT
@@ -356,11 +403,13 @@ object GlassWidgetRenderer {
         val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = dp(config.calendar.dates.fontSize)
             textAlign = Paint.Align.CENTER
+            typeface = resolveTypeface(config.calendar.dates.fontFamily, defaultBold = false)
         }
         val weekNumPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = parseHexColor(config.calendar.weekNumbers.color, subtitleColor)
             textSize = dp(config.calendar.weekNumbers.fontSize)
             textAlign = Paint.Align.CENTER
+            typeface = resolveTypeface(config.calendar.weekNumbers.fontFamily, defaultBold = false)
         }
         val todayBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = parseHexColor(config.calendar.today.bgColor, Color.parseColor("#e2a384"))

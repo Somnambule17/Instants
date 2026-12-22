@@ -54,6 +54,7 @@ data class DateAppearanceConfig(
     val bgColor: String = "#00000000",
     val textColor: String = "#f8fafc",
     val fontSize: Float = 12f,
+    val fontFamily: String = "default",
     val borderEnabled: Boolean = false,
     val borderColor: String = "#33ffffff",
     val borderWidth: Float = 1f,
@@ -84,6 +85,7 @@ data class WeekdayHeaderConfig(
     val format: String = "long",
     val fontSize: Float = 10f,
     val fontWeight: Int = 600,
+    val fontFamily: String = "default",
     val color: String = "#b8f1f5f9",
     val letterSpacing: Float = 0.6f,
     val align: String = "center"
@@ -100,6 +102,7 @@ data class NavigationConfig(
 @Serializable
 data class CalendarColorsConfig(
     val headerColor: String = "#ffffff",
+    val headerFont: String = "default",
     val subtitleColor: String = "#c7e2e8f0",
     val outOfMonthColor: String = "#57cbd5e1",
     val paletteSource: String = "custom"
@@ -110,6 +113,7 @@ data class WeekNumbersConfig(
     val enabled: Boolean = false,
     val position: String = "left",
     val fontSize: Float = 9f,
+    val fontFamily: String = "default",
     val color: String = "#9ecbd5e1",
     val style: String = "muted"
 )

@@ -20,6 +20,7 @@ import {
   WEEKDAY_LABELS_FR,
   addDays,
   expandEventsForRange,
+  getFontStyleCss,
   getISOWeekNumber,
   getRandomEventColor,
   isFrenchSchoolHoliday,
@@ -495,6 +496,7 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
           className="inline-flex items-center justify-center leading-none tabular-nums font-medium transition-transform duration-150 shrink-0"
           style={{
             fontSize: displayFontSize,
+            ...getFontStyleCss(calendar.dates.fontFamily),
             ...(showTodayBadge
               ? {
                   width: todayCircleSize,
@@ -602,20 +604,22 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
             <button
               type="button"
               onClick={() => setPickerOpen((o) => !o)}
-              className="font-display font-semibold tracking-tight truncate hover:opacity-80 transition-opacity text-center px-0.5"
+              className="font-semibold tracking-tight truncate hover:opacity-80 transition-opacity text-center px-0.5"
               style={{
                 fontSize: isCompactWidth ? 12.5 : 15,
                 color: calendar.colors.headerColor,
+                ...getFontStyleCss(calendar.colors.headerFont),
               }}
             >
               {label}
             </button>
           ) : (
             <span
-              className="font-display font-semibold tracking-tight truncate text-center px-0.5"
+              className="font-semibold tracking-tight truncate text-center px-0.5"
               style={{
                 fontSize: isCompactWidth ? 12.5 : 15,
                 color: calendar.colors.headerColor,
+                ...getFontStyleCss(calendar.colors.headerFont),
               }}
             >
               {label}
@@ -759,7 +763,11 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
             {showWeekCol && calendar.weekNumbers.position === 'left' && (
               <span
                 className="text-center tabular-nums"
-                style={{ fontSize: calendar.weekNumbers.fontSize, color: calendar.weekNumbers.color }}
+                style={{
+                  fontSize: calendar.weekNumbers.fontSize,
+                  color: calendar.weekNumbers.color,
+                  ...getFontStyleCss(calendar.weekNumbers.fontFamily),
+                }}
               >
                 S
               </span>
@@ -774,6 +782,7 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
                   color: calendar.weekdays.color,
                   letterSpacing: `${calendar.weekdays.letterSpacing}px`,
                   textAlign: calendar.weekdays.align,
+                  ...getFontStyleCss(calendar.weekdays.fontFamily),
                 }}
               >
                 {weekdayFormat === 'full' ? lbl.slice(0, 4) : lbl}
@@ -782,7 +791,11 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
             {showWeekCol && calendar.weekNumbers.position === 'right' && (
               <span
                 className="text-center tabular-nums"
-                style={{ fontSize: calendar.weekNumbers.fontSize, color: calendar.weekNumbers.color }}
+                style={{
+                  fontSize: calendar.weekNumbers.fontSize,
+                  color: calendar.weekNumbers.color,
+                  ...getFontStyleCss(calendar.weekNumbers.fontFamily),
+                }}
               >
                 S
               </span>
@@ -804,6 +817,7 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
                     calendar.weekNumbers.style === 'boxed' ? hexToRgba(calendar.weekNumbers.color, 0.14) : 'transparent',
                   borderRadius: 6,
                   opacity: calendar.weekNumbers.style === 'muted' ? 0.75 : 1,
+                  ...getFontStyleCss(calendar.weekNumbers.fontFamily),
                 }}
               >
                 {String(isoWeek).padStart(2, '0')}

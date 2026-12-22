@@ -77,6 +77,8 @@ import com.verrecal.app.data.DeviceEvent
 import com.verrecal.app.data.FrenchCalendarUtils
 import com.verrecal.app.widget.CalendarWidgetProvider
 import com.verrecal.app.widget.SyncChangeNotifier
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -261,8 +263,16 @@ private fun DayDetailPopupScreen(
     val timeFormat = config.sources.fields.timeFormat
     val is24h = timeFormat != "12h"
 
-    val events: List<DeviceEvent> = remember(date, hasReadPermission, combinedTick) {
-        if (hasReadPermission) {
+    var events by remember { mutableStateOf<List<DeviceEvent>>(emptyList()) }
+    var writableCalendars by remember { mutableStateOf<List<DeviceCalendar>>(emptyList()) }
+
+    LaunchedEffect(date, hasReadPermission, combinedTick) {
+        if (!hasReadPermission) {
+            events = emptyList()
+            writableCalendars = emptyList()
+            return@LaunchedEffect
+        }
+        val loadedEvents = withContext(Dispatchers.IO) {
             CalendarRepository.queryEvents(
                 context = context,
                 startDate = date,
@@ -270,16 +280,12 @@ private fun DayDetailPopupScreen(
                 sources = config.sources,
                 includeCreatorNames = true
             )
-        } else {
-            emptyList()
         }
-    }
-    val writableCalendars: List<DeviceCalendar> = remember(hasReadPermission, combinedTick) {
-        if (hasReadPermission) {
+        val loadedCalendars = withContext(Dispatchers.IO) {
             CalendarRepository.queryWritableCalendars(context)
-        } else {
-            emptyList()
         }
+        events = loadedEvents
+        writableCalendars = loadedCalendars
     }
 
     // Editor state
@@ -1158,7 +1164,7 @@ private fun DayDetailPopupScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
-                                    text = "Autorisez l’accès aux calendriers pour afficher et créer vos événements directement dans VerreCal.",
+                                    text = "Autorisez l’accès aux calendriers pour afficher et créer vos événements directement dans Instants.",
                                     color = subColor,
                                     fontSize = 12.sp
                                 )
