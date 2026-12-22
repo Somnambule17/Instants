@@ -554,18 +554,14 @@ private fun VerreCalEditorScreen() {
     }
 
     val surfaceColor = MaterialTheme.colorScheme.surface
-    val cardColors = remember(surfaceColor) {
-        CardDefaults.cardColors(containerColor = surfaceColor)
-    }
+    val cardColors = CardDefaults.cardColors(containerColor = surfaceColor)
     val cardBorder = remember { BorderStroke(1.dp, Color(0x18FFFFFF)) }
-    val switchColors = remember {
-        SwitchDefaults.colors(
-            checkedThumbColor = Color.White,
-            checkedTrackColor = Color(0xFF7DA2D9),
-            uncheckedThumbColor = Color(0xFFCBD5E1),
-            uncheckedTrackColor = Color(0xFF263042)
-        )
-    }
+    val switchColors = SwitchDefaults.colors(
+        checkedThumbColor = Color.White,
+        checkedTrackColor = Color(0xFF7DA2D9),
+        uncheckedThumbColor = Color(0xFFCBD5E1),
+        uncheckedTrackColor = Color(0xFF263042)
+    )
     val rainbowBrush = remember {
         Brush.horizontalGradient(
             listOf(
