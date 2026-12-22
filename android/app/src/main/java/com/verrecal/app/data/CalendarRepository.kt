@@ -55,15 +55,37 @@ object CalendarRepository {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    private val EMAIL_REGEX = Regex("(?i)(?:mailto:)?[A-Z0-9._%+\\-]+@[A-Z0-9.\\-]+\\.[A-Z]{2,}")
+
+    fun stripEmails(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        val cleaned = raw
+            .replace(EMAIL_REGEX, "")
+            .replace(Regex("[<>()]\\s*[<>()]"), "")
+            .replace(Regex("\\s{2,}"), " ")
+            .trim(' ', '·', '-', ',', ';')
+        return cleaned.takeIf { it.isNotBlank() }
+    }
+
+    fun sanitizeCalendarName(raw: String?, isPrimary: Boolean = false): String {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return if (isPrimary) "Agenda principal" else "Agenda"
+        if (trimmed.contains("@")) {
+            val withoutEmail = stripEmails(trimmed)
+            return if (!withoutEmail.isNullOrBlank()) withoutEmail else if (isPrimary) "Agenda principal" else "Agenda"
+        }
+        return trimmed
+    }
+
     fun queryWritableCalendars(context: Context): List<DeviceCalendar> {
         if (!hasCalendarPermission(context)) return emptyList()
 
         val projection = arrayOf(
             CalendarContract.Calendars._ID,
             CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
-            CalendarContract.Calendars.ACCOUNT_NAME,
             CalendarContract.Calendars.CALENDAR_COLOR,
-            CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL
+            CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
+            CalendarContract.Calendars.IS_PRIMARY
         )
         val selection =
             "${CalendarContract.Calendars.VISIBLE} = 1 AND ${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= ?"
@@ -80,17 +102,17 @@ object CalendarRepository {
             )?.use { cursor ->
                 val idIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars._ID)
                 val nameIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME)
-                val accountIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.ACCOUNT_NAME)
                 val colorIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_COLOR)
+                val primaryIdx = cursor.getColumnIndex(CalendarContract.Calendars.IS_PRIMARY)
 
                 while (cursor.moveToNext()) {
-                    val name = cursor.getString(nameIdx)?.takeIf { it.isNotBlank() } ?: "Calendrier"
-                    val account = cursor.getString(accountIdx) ?: ""
+                    val isPrimary = primaryIdx >= 0 && cursor.getInt(primaryIdx) == 1
+                    val name = sanitizeCalendarName(cursor.getString(nameIdx), isPrimary)
                     result.add(
                         DeviceCalendar(
                             id = cursor.getLong(idIdx).toString(),
                             name = name,
-                            account = account,
+                            account = "",
                             color = cursor.getInt(colorIdx)
                         )
                     )
@@ -106,8 +128,8 @@ object CalendarRepository {
         val projection = arrayOf(
             CalendarContract.Calendars._ID,
             CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
-            CalendarContract.Calendars.ACCOUNT_NAME,
-            CalendarContract.Calendars.CALENDAR_COLOR
+            CalendarContract.Calendars.CALENDAR_COLOR,
+            CalendarContract.Calendars.IS_PRIMARY
         )
         val selection = "${CalendarContract.Calendars.VISIBLE} = 1"
         val result = mutableListOf<DeviceCalendar>()
@@ -122,17 +144,17 @@ object CalendarRepository {
             )?.use { cursor ->
                 val idIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars._ID)
                 val nameIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME)
-                val accountIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.ACCOUNT_NAME)
                 val colorIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_COLOR)
+                val primaryIdx = cursor.getColumnIndex(CalendarContract.Calendars.IS_PRIMARY)
 
                 while (cursor.moveToNext()) {
-                    val name = cursor.getString(nameIdx)?.takeIf { it.isNotBlank() } ?: "Calendrier"
-                    val account = cursor.getString(accountIdx) ?: ""
+                    val isPrimary = primaryIdx >= 0 && cursor.getInt(primaryIdx) == 1
+                    val name = sanitizeCalendarName(cursor.getString(nameIdx), isPrimary)
                     result.add(
                         DeviceCalendar(
                             id = cursor.getLong(idIdx).toString(),
                             name = name,
-                            account = account,
+                            account = "",
                             color = cursor.getInt(colorIdx)
                         )
                     )

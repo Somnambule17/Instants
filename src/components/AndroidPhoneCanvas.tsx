@@ -39,6 +39,7 @@ import {
   extractFirstName,
   getISOWeekNumber,
   isFrenchSchoolHoliday,
+  stripEmailAddresses,
   toDateKey,
 } from '../data/calendarData';
 import { formatTimeDisplay, hexToRgba } from '../utils/colorUtils';
@@ -698,21 +699,21 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
                                       {RECURRENCE_LABELS[ev.recurrence]}
                                     </span>
                                   )}
-                                  {ev.location && (
+                                  {ev.location && stripEmailAddresses(ev.location) && (
                                     <span className="inline-flex items-center gap-1 min-w-0">
                                       <MapPin className="w-3 h-3 shrink-0" />
-                                      <span className="truncate">{ev.location}</span>
+                                      <span className="truncate">{stripEmailAddresses(ev.location)}</span>
                                     </span>
                                   )}
                                 </div>
                               )}
-                              {ev.description && (
+                              {ev.description && stripEmailAddresses(ev.description) && (
                                 <p
                                   className={`text-[11px] leading-relaxed ${
                                     wallpaper.isLight ? 'text-slate-600' : 'text-slate-300/90'
                                   }`}
                                 >
-                                  {ev.description}
+                                  {stripEmailAddresses(ev.description)}
                                 </p>
                               )}
                               {creatorFirstName && (

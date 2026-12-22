@@ -170,7 +170,7 @@ private val QUICK_THEMES = listOf(
                         textColor = "#0f172a",
                         weekendTextColor = "#475569",
                         weekendBgColor = "#0a0f172a",
-                        eventDayBgColor = "#1f3b5b8c"
+                        eventDayBgColor = "#00000000"
                     ),
                     today = base.calendar.today.copy(
                         bgColor = "#1e3a5f",
@@ -224,7 +224,7 @@ private val QUICK_THEMES = listOf(
                         textColor = "#f8fafc",
                         weekendTextColor = "#94a3b8",
                         weekendBgColor = "#0affffff",
-                        eventDayBgColor = "#29e2a384"
+                        eventDayBgColor = "#00000000"
                     ),
                     today = base.calendar.today.copy(
                         bgColor = "#e2a384",
@@ -277,7 +277,7 @@ private val QUICK_THEMES = listOf(
                         textColor = "#f8fafc",
                         weekendTextColor = "#cbd5e1",
                         weekendBgColor = "#00000000",
-                        eventDayBgColor = "#1affffff"
+                        eventDayBgColor = "#00000000"
                     ),
                     today = base.calendar.today.copy(
                         bgColor = "#ffffff",
@@ -327,7 +327,7 @@ private val QUICK_THEMES = listOf(
                         textColor = "#1e1b4b",
                         weekendTextColor = "#5b21b6",
                         weekendBgColor = "#14ffffff",
-                        eventDayBgColor = "#2ec4b5fd"
+                        eventDayBgColor = "#00000000"
                     ),
                     today = base.calendar.today.copy(
                         bgColor = "#f472b6",
@@ -816,20 +816,12 @@ private fun VerreCalEditorScreen() {
                                         if (cal.color != 0) Color(cal.color) else Color(0xFF60A5FA)
                                     )
                             )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = cal.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                if (cal.account.isNotBlank()) {
-                                    Text(
-                                        text = cal.account,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
+                            Text(
+                                text = cal.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }

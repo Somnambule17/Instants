@@ -375,7 +375,6 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
     let bgColor = calendar.dates.bgColor;
     if (isWeekend && calendar.dates.weekendBgColor) bgColor = calendar.dates.weekendBgColor;
     if (inSchoolHoliday) bgColor = hexToRgba(calendar.specialDays.schoolHolidayColor, 0.14);
-    if (hasEvents && calendar.dates.eventDayBgColor) bgColor = calendar.dates.eventDayBgColor;
     if (isSelected) bgColor = hexToRgba('#ffffff', 0.18);
 
     let textColor = isCurrentMonth ? calendar.dates.textColor : calendar.colors.outOfMonthColor;
@@ -525,15 +524,19 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
   };
 
   const renderHeaderBlock = () => {
+    const monthLabel =
+      viewDate.getMonth() === 0
+        ? `${MONTH_NAMES_FR[0]} ${viewDate.getFullYear()}`
+        : MONTH_NAMES_FR[viewDate.getMonth()];
     const label =
       calendar.viewMode === 'day'
         ? `${selectedDate.getDate()} ${MONTH_NAMES_FR[selectedDate.getMonth()]}`
-        : `${MONTH_NAMES_FR[viewDate.getMonth()]} ${viewDate.getFullYear()}`;
+        : monthLabel;
 
     return (
-      <div key="header" className="relative flex items-center justify-between gap-1.5 shrink-0">
-        <div className="flex-1 min-w-0 flex items-center justify-between gap-1">
-          {calendar.navigation.showArrows ? (
+      <div key="header" className="relative flex items-center justify-center shrink-0 min-h-[26px]">
+        <div className="flex items-center justify-center gap-1 px-12 min-w-0">
+          {calendar.navigation.showArrows && (
             <button
               type="button"
               onClick={() => navigateStep(-1)}
@@ -543,15 +546,13 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
-          ) : (
-            <span className="w-1 shrink-0" />
           )}
 
           {calendar.navigation.allowMonthYearPicker ? (
             <button
               type="button"
               onClick={() => setPickerOpen((o) => !o)}
-              className="font-display font-semibold tracking-tight truncate hover:opacity-80 transition-opacity text-center px-1"
+              className="font-display font-semibold tracking-tight truncate hover:opacity-80 transition-opacity text-center px-0.5"
               style={{
                 fontSize: isCompactWidth ? 12.5 : 15,
                 color: calendar.colors.headerColor,
@@ -561,7 +562,7 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
             </button>
           ) : (
             <span
-              className="font-display font-semibold tracking-tight truncate text-center px-1"
+              className="font-display font-semibold tracking-tight truncate text-center px-0.5"
               style={{
                 fontSize: isCompactWidth ? 12.5 : 15,
                 color: calendar.colors.headerColor,
@@ -571,7 +572,7 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
             </span>
           )}
 
-          {calendar.navigation.showArrows ? (
+          {calendar.navigation.showArrows && (
             <button
               type="button"
               onClick={() => navigateStep(1)}
@@ -581,8 +582,6 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
-          ) : (
-            <span className="w-1 shrink-0" />
           )}
         </div>
 
@@ -591,7 +590,7 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
           onClick={() => onAddEvent?.(today)}
           aria-label="Ajouter un événement aujourd’hui"
           title="Ajouter un événement à la date du jour"
-          className="w-6 h-6 rounded-full flex items-center justify-center transition-all hover:scale-105 active:scale-90 shrink-0"
+          className="absolute right-6 w-6 h-6 rounded-full flex items-center justify-center transition-all hover:scale-105 active:scale-90 shrink-0"
           style={{
             color: calendar.colors.headerColor,
             backgroundColor: hexToRgba(calendar.colors.headerColor, 0.16),

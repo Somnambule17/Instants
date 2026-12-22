@@ -13,10 +13,13 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.verrecal.app.DayDetailActivity
 import com.verrecal.app.MainActivity
 import com.verrecal.app.data.CalendarRepository
 import com.verrecal.app.data.ConfigStore
+import com.verrecal.app.data.FrenchCalendarUtils
 import com.verrecal.app.model.WidgetConfig
+import org.json.JSONObject
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -205,5 +208,229 @@ object NotificationScheduler {
         }
 
         prefs.edit().putInt(KEY_ALARM_COUNT, scheduled).apply()
+    }
+}
+
+object SyncChangeNotifier {
+    private const val PREFS_NAME = "verrecal_sync_snapshot"
+    private const val KEY_SNAPSHOT = "event_snapshot_json"
+    private const val KEY_WINDOW_END = "window_end_iso"
+    private const val CHANNEL_SYNC_ID = "verrecal_sync_heads_up"
+    private const val SYNC_NOTIF_ID = 4201
+    private const val LOOKAHEAD_DAYS = 30L
+
+    private fun ensureSyncChannel(context: Context, soundEnabled: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (manager.getNotificationChannel(CHANNEL_SYNC_ID) == null) {
+                val channel = NotificationChannel(
+                    CHANNEL_SYNC_ID,
+                    "Modifications synchronisées",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Pop-up en haut de l’écran lorsqu’un événement change lors de la synchronisation"
+                    enableVibration(true)
+                    if (!soundEnabled) {
+                        setSound(null, null)
+                    }
+                }
+                manager.createNotificationChannel(channel)
+            }
+        }
+    }
+
+    private fun buildCurrentSnapshot(context: Context, config: WidgetConfig): Map<String, String> {
+        val today = LocalDate.now()
+        val endDate = today.plusDays(LOOKAHEAD_DAYS)
+        val events = CalendarRepository.queryEvents(context, today, endDate, config.sources)
+        val map = linkedMapOf<String, String>()
+        for (ev in events) {
+            val key = ev.id.toString()
+            if (!map.containsKey(key)) {
+                val cleanTitle = CalendarRepository.stripEmails(ev.title) ?: ev.title
+                val cleanLoc = CalendarRepository.stripEmails(ev.location).orEmpty()
+                val timePart = if (ev.allDay) "allday" else ev.startTime?.toString().orEmpty()
+                val endPart = if (ev.allDay) "" else ev.endTime?.toString().orEmpty()
+                val sig = listOf(
+                    cleanTitle,
+                    ev.date.toString(),
+                    timePart,
+                    endPart,
+                    ev.rrule.orEmpty(),
+                    cleanLoc
+                ).joinToString("|")
+                map[key] = sig
+            }
+        }
+        return map
+    }
+
+    private fun saveSnapshot(context: Context, snapshot: Map<String, String>, windowEnd: LocalDate) {
+        val obj = JSONObject()
+        for ((k, v) in snapshot) {
+            obj.put(k, v)
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_SNAPSHOT, obj.toString())
+            .putString(KEY_WINDOW_END, windowEnd.toString())
+            .apply()
+    }
+
+    private fun loadSnapshot(context: Context): Pair<Map<String, String>, LocalDate?>? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_SNAPSHOT, null) ?: return null
+        val endRaw = prefs.getString(KEY_WINDOW_END, null)
+        val windowEnd = endRaw?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val map = mutableMapOf<String, String>()
+        runCatching {
+            val obj = JSONObject(raw)
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                map[k] = obj.optString(k, "")
+            }
+        }
+        return map to windowEnd
+    }
+
+    private fun formatShortDate(isoDate: String?): String {
+        val d = isoDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return ""
+        val monthShort = FrenchCalendarUtils.MONTH_NAMES_FR[(d.monthValue - 1).coerceIn(0, 11)].lowercase().take(4)
+        return "${d.dayOfMonth} $monthShort"
+    }
+
+    fun ensureBaseline(context: Context, config: WidgetConfig) {
+        if (!CalendarRepository.hasCalendarPermission(context)) return
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.contains(KEY_SNAPSHOT)) return
+        refreshBaselineSilently(context, config)
+    }
+
+    fun refreshBaselineSilently(context: Context, config: WidgetConfig) {
+        if (!CalendarRepository.hasCalendarPermission(context)) return
+        val today = LocalDate.now()
+        val snapshot = buildCurrentSnapshot(context, config)
+        saveSnapshot(context, snapshot, today.plusDays(LOOKAHEAD_DAYS))
+    }
+
+    fun detectAndNotify(context: Context, config: WidgetConfig) {
+        if (!CalendarRepository.hasCalendarPermission(context)) return
+        val today = LocalDate.now()
+        val newWindowEnd = today.plusDays(LOOKAHEAD_DAYS)
+        val current = buildCurrentSnapshot(context, config)
+        val previousPair = loadSnapshot(context)
+
+        // First run: save silent baseline so we don't spam alerts for existing events
+        if (previousPair == null) {
+            saveSnapshot(context, current, newWindowEnd)
+            return
+        }
+
+        val (prev, prevWindowEnd) = previousPair
+        saveSnapshot(context, current, newWindowEnd)
+
+        if (!config.sources.notificationsEnabled) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+
+        val added = mutableListOf<Pair<String, String>>()
+        val modified = mutableListOf<Pair<String, String>>()
+        val deleted = mutableListOf<Pair<String, String>>()
+
+        for ((id, sig) in current) {
+            val parts = sig.split("|")
+            val title = parts.getOrNull(0).orEmpty()
+            val dateStr = parts.getOrNull(1).orEmpty()
+            val evDate = runCatching { LocalDate.parse(dateStr) }.getOrNull()
+            val oldSig = prev[id]
+            if (oldSig == null) {
+                // Ignore events newly entering the 30-day rolling window at midnight
+                if (prevWindowEnd == null || evDate == null || !evDate.isAfter(prevWindowEnd)) {
+                    added.add(title to dateStr)
+                }
+            } else if (oldSig != sig) {
+                modified.add(title to dateStr)
+            }
+        }
+
+        for ((id, oldSig) in prev) {
+            if (!current.containsKey(id)) {
+                val parts = oldSig.split("|")
+                val title = parts.getOrNull(0).orEmpty()
+                val dateStr = parts.getOrNull(1).orEmpty()
+                val evDate = runCatching { LocalDate.parse(dateStr) }.getOrNull()
+                // Ignore past events naturally dropping out of the window
+                if (evDate == null || !evDate.isBefore(today)) {
+                    deleted.add(title to dateStr)
+                }
+            }
+        }
+
+        val total = added.size + modified.size + deleted.size
+        if (total == 0) return
+
+        val (notifTitle, notifBody, targetDate) = when {
+            total == 1 && added.size == 1 -> {
+                val (t, d) = added.first()
+                val parsed = runCatching { LocalDate.parse(d) }.getOrNull()
+                Triple("Nouvel événement synchronisé", "$t · ${formatShortDate(d)}", parsed)
+            }
+            total == 1 && modified.size == 1 -> {
+                val (t, d) = modified.first()
+                val parsed = runCatching { LocalDate.parse(d) }.getOrNull()
+                Triple("Événement modifié", "$t · ${formatShortDate(d)}", parsed)
+            }
+            total == 1 && deleted.size == 1 -> {
+                val (t, d) = deleted.first()
+                Triple("Événement supprimé", "$t · ${formatShortDate(d)}", null)
+            }
+            else -> {
+                val summary = buildList {
+                    if (added.isNotEmpty()) add("${added.size} ajouté${if (added.size > 1) "s" else ""}")
+                    if (modified.isNotEmpty()) add("${modified.size} modifié${if (modified.size > 1) "s" else ""}")
+                    if (deleted.isNotEmpty()) add("${deleted.size} supprimé${if (deleted.size > 1) "s" else ""}")
+                }.joinToString(", ")
+                Triple("Agenda synchronisé", summary, null)
+            }
+        }
+
+        ensureSyncChannel(context, config.sources.notificationsSound)
+
+        val tapIntent = if (targetDate != null) {
+            DayDetailActivity.createIntent(context, targetDate)
+        } else {
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+        }
+        val contentIntent = PendingIntent.getActivity(
+            context,
+            SYNC_NOTIF_ID,
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_SYNC_ID)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle(notifTitle)
+            .setContentText(notifBody)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(notifBody))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_EVENT)
+            .setOnlyAlertOnce(false)
+            .setSilent(!config.sources.notificationsSound)
+            .setAutoCancel(true)
+            .setContentIntent(contentIntent)
+
+        runCatching {
+            NotificationManagerCompat.from(context).notify(SYNC_NOTIF_ID, builder.build())
+        }
     }
 }

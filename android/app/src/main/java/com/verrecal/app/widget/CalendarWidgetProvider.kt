@@ -7,15 +7,21 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.SizeF
 import android.widget.RemoteViews
 import com.verrecal.app.DayDetailActivity
 import com.verrecal.app.R
 import com.verrecal.app.data.ConfigStore
+import com.verrecal.app.model.WidgetConfig
 import java.time.LocalDate
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 class CalendarWidgetProvider : AppWidgetProvider() {
 
@@ -72,22 +78,131 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
-            val options = manager.getAppWidgetOptions(widgetId)
-            val density = context.resources.displayMetrics.density
-            val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280)
-            val minH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 280)
-            val widthPx = (minW * density).toInt().coerceAtLeast(320)
-            val heightPx = (minH * density).toInt().coerceAtLeast(240)
+        private const val MAX_BITMAP_SIDE_PX = 1280f
+        private const val MAX_PIXELS_SINGLE = 1_200_000f
+        private const val MAX_PIXELS_MULTI = 850_000f
 
+        fun updateWidget(
+            context: Context,
+            manager: AppWidgetManager,
+            widgetId: Int,
+            overrideOptions: Bundle? = null
+        ) {
+            val options = overrideOptions ?: manager.getAppWidgetOptions(widgetId)
             val config = ConfigStore.loadConfig(context)
             val offset = ConfigStore.getMonthOffset(context, widgetId)
-            val bitmap = GlassWidgetRenderer.render(context, config, widthPx, heightPx, offset)
+
+            val responsiveSizes = extractResponsiveSizes(options)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && responsiveSizes.isNotEmpty()) {
+                val maxPixels = if (responsiveSizes.size > 1) MAX_PIXELS_MULTI else MAX_PIXELS_SINGLE
+                val sizeMap = linkedMapOf<SizeF, RemoteViews>()
+                for (size in responsiveSizes) {
+                    sizeMap[size] = buildRemoteViewsForSize(
+                        context = context,
+                        widgetId = widgetId,
+                        config = config,
+                        offset = offset,
+                        widthDp = size.width,
+                        heightDp = size.height,
+                        maxPixels = maxPixels
+                    )
+                }
+                manager.updateAppWidget(widgetId, RemoteViews(sizeMap))
+                return
+            }
+
+            // Correct Android orientation pairing:
+            // Portrait uses (MIN_WIDTH, MAX_HEIGHT); Landscape uses (MAX_WIDTH, MIN_HEIGHT).
+            val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            val minH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            val maxW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
+            val maxH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            val isLandscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+            val widthDp = (if (isLandscape) {
+                if (maxW > 0) maxW else minW
+            } else {
+                if (minW > 0) minW else maxW
+            }).let { if (it > 0) it.toFloat() else 280f }
+
+            val heightDp = (if (isLandscape) {
+                if (minH > 0) minH else maxH
+            } else {
+                if (maxH > 0) maxH else minH
+            }).let { if (it > 0) it.toFloat() else 280f }
+
+            val views = buildRemoteViewsForSize(
+                context = context,
+                widgetId = widgetId,
+                config = config,
+                offset = offset,
+                widthDp = widthDp,
+                heightDp = heightDp,
+                maxPixels = MAX_PIXELS_SINGLE
+            )
+            manager.updateAppWidget(widgetId, views)
+        }
+
+        private fun extractResponsiveSizes(options: Bundle): List<SizeF> {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return emptyList()
+            val rawList: List<SizeF>? = runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+                }
+            }.getOrNull()
+            if (rawList.isNullOrEmpty()) return emptyList()
+
+            val unique = linkedMapOf<Pair<Int, Int>, SizeF>()
+            for (s in rawList) {
+                if (s.width.isFinite() && s.height.isFinite() && s.width >= 60f && s.height >= 60f) {
+                    val key = s.width.roundToInt() to s.height.roundToInt()
+                    if (!unique.containsKey(key)) {
+                        unique[key] = s
+                    }
+                }
+                if (unique.size >= 4) break
+            }
+            return unique.values.toList()
+        }
+
+        private fun buildRemoteViewsForSize(
+            context: Context,
+            widgetId: Int,
+            config: WidgetConfig,
+            offset: Int,
+            widthDp: Float,
+            heightDp: Float,
+            maxPixels: Float
+        ): RemoteViews {
+            val density = context.resources.displayMetrics.density
+            val realWidthPx = (widthDp * density).coerceAtLeast(120f)
+            val realHeightPx = (heightDp * density).coerceAtLeast(100f)
+
+            // Cap bitmap resolution strictly preserving exact aspect ratio (prevents Binder errors on large grids)
+            val pixelScale = sqrt(maxPixels / (realWidthPx * realHeightPx))
+            val sideScale = min(MAX_BITMAP_SIDE_PX / realWidthPx, MAX_BITMAP_SIDE_PX / realHeightPx)
+            val scaleFactor = min(1f, min(pixelScale, sideScale))
+
+            val renderWidthPx = (realWidthPx * scaleFactor).roundToInt().coerceAtLeast(120)
+            val renderHeightPx = (realHeightPx * scaleFactor).roundToInt().coerceAtLeast(100)
+            val renderDensity = min(renderWidthPx / widthDp, renderHeightPx / heightDp)
+
+            val bitmap = GlassWidgetRenderer.render(
+                context = context,
+                config = config,
+                widthPx = renderWidthPx,
+                heightPx = renderHeightPx,
+                monthOffset = offset,
+                renderDensity = renderDensity
+            )
 
             val views = RemoteViews(context.packageName, R.layout.widget_calendar)
             views.setImageViewBitmap(R.id.widget_canvas_image, bitmap)
 
-            // Match exact GlassWidgetRenderer geometry for header and 6x7 day cell hitboxes
+            // Match exact GlassWidgetRenderer geometry using real launcher pixels for touch hitboxes
             val dp = { v: Float -> v * density }
             val outerMargin = if (config.layout.spacing.launcherPaddingCompensate) {
                 dp(max(0f, config.layout.spacing.outerMargin - 4f))
@@ -96,25 +211,25 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             }
             val padL = outerMargin + dp(config.layout.spacing.paddingLeft)
             val padT = outerMargin + dp(config.layout.spacing.paddingTop)
-            val padR = widthPx - outerMargin - dp(config.layout.spacing.paddingRight)
-            val padB = heightPx - outerMargin - dp(config.layout.spacing.paddingBottom)
+            val padR = realWidthPx - outerMargin - dp(config.layout.spacing.paddingRight)
+            val padB = realHeightPx - outerMargin - dp(config.layout.spacing.paddingBottom)
 
             views.setViewPadding(
                 R.id.widget_header_bar,
                 padL.toInt().coerceAtLeast(0),
                 padT.toInt().coerceAtLeast(0),
-                (widthPx - padR).toInt().coerceAtLeast(0),
+                (realWidthPx - padR).toInt().coerceAtLeast(0),
                 0
             )
 
             val showWeeks = config.calendar.weekNumbers.enabled
             val weekColW = if (showWeeks) dp(config.layout.spacing.weekColWidth) else 0f
             val gridLeft = padL + if (showWeeks && config.calendar.weekNumbers.position == "left") weekColW else 0f
-            val gridRightPad = (widthPx - padR) +
+            val gridRightPad = (realWidthPx - padR) +
                 if (showWeeks && config.calendar.weekNumbers.position == "right") weekColW else 0f
             val gridTop = padT + dp(32f) + if (config.calendar.weekdays.visible) dp(18f) else 0f
             val cellH = min(dp(config.layout.spacing.rowHeight), max(0f, padB - gridTop) / 6f)
-            val gridBottomPad = max(0f, heightPx - (gridTop + cellH * 6f))
+            val gridBottomPad = max(0f, realHeightPx - (gridTop + cellH * 6f))
 
             views.setViewPadding(
                 R.id.widget_grid_overlay,
@@ -144,7 +259,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(DAY_CELL_IDS[idx], pi)
             }
 
-            manager.updateAppWidget(widgetId, views)
+            return views
         }
 
         private fun buildAddEventPendingIntent(context: Context, widgetId: Int): PendingIntent {
@@ -181,11 +296,13 @@ class CalendarWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
+        val config = ConfigStore.loadConfig(context)
         for (id in appWidgetIds) {
             updateWidget(context, manager, id)
         }
         schedulePeriodicSync(context)
-        NotificationScheduler.scheduleUpcoming(context, ConfigStore.loadConfig(context))
+        NotificationScheduler.scheduleUpcoming(context, config)
+        SyncChangeNotifier.ensureBaseline(context, config)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -195,7 +312,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
         newOptions: Bundle
     ) {
         super.onAppWidgetOptionsChanged(context, manager, appWidgetId, newOptions)
-        updateWidget(context, manager, appWidgetId)
+        updateWidget(context, manager, appWidgetId, overrideOptions = newOptions)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -205,6 +322,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             if (intent.action == Intent.ACTION_PROVIDER_CHANGED && config.sources.syncIntervalMinutes == -1) {
                 return
             }
+            SyncChangeNotifier.detectAndNotify(context, config)
             updateAllWidgets(context)
             return
         }

@@ -67,12 +67,12 @@ object GlassWidgetRenderer {
         config: WidgetConfig,
         widthPx: Int,
         heightPx: Int,
-        monthOffset: Int
+        monthOffset: Int,
+        renderDensity: Float = context.resources.displayMetrics.density
     ): Bitmap {
-        val w = max(220, widthPx)
-        val h = max(160, heightPx)
-        val density = context.resources.displayMetrics.density
-        val dp = { v: Float -> v * density }
+        val w = max(120, widthPx)
+        val h = max(100, heightPx)
+        val dp = { v: Float -> v * renderDensity }
 
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -263,13 +263,14 @@ object GlassWidgetRenderer {
         val headerColor = parseHexColor(config.calendar.colors.headerColor, Color.WHITE)
         val subtitleColor = parseHexColor(config.calendar.colors.subtitleColor, Color.LTGRAY)
 
-        // Header bar: [ ‹ ]  Mois Année  [ › ]  [ + ]
+        // Header bar: centered [ ‹ ]  Mois (Année uniquement en janvier)  [ › ]  and [ + ] shifted slightly left
         val headerBaseline = padT + dp(18f)
         val headerCenterY = headerBaseline - dp(5f)
-        val arrowLeftX = padL + dp(14f)
-        val addBtnCenterX = padR - dp(14f)
-        val arrowRightX = padR - dp(44f)
-        val titleCenterX = (padL + dp(28f) + (padR - dp(58f))) / 2f
+        val titleCenterX = (padL + padR) / 2f
+        val arrowOffset = dp(62f)
+        val arrowLeftX = titleCenterX - arrowOffset
+        val arrowRightX = titleCenterX + arrowOffset
+        val addBtnCenterX = padR - dp(39f)
 
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = headerColor
@@ -277,7 +278,11 @@ object GlassWidgetRenderer {
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        val monthTitle = "${FrenchCalendarUtils.MONTH_NAMES_FR[viewDate.monthValue - 1]} ${viewDate.year}"
+        val monthTitle = if (viewDate.monthValue == 1) {
+            "${FrenchCalendarUtils.MONTH_NAMES_FR[0]} ${viewDate.year}"
+        } else {
+            FrenchCalendarUtils.MONTH_NAMES_FR[viewDate.monthValue - 1]
+        }
         canvas.drawText(monthTitle, titleCenterX, headerBaseline, headerPaint)
 
         val navPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

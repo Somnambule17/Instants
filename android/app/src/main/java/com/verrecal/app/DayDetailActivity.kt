@@ -72,6 +72,7 @@ import com.verrecal.app.data.DeviceCalendar
 import com.verrecal.app.data.DeviceEvent
 import com.verrecal.app.data.FrenchCalendarUtils
 import com.verrecal.app.widget.CalendarWidgetProvider
+import com.verrecal.app.widget.SyncChangeNotifier
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -424,6 +425,7 @@ private fun DayDetailPopupScreen(
         }
 
         if (success) {
+            SyncChangeNotifier.refreshBaselineSilently(context, config)
             CalendarWidgetProvider.updateAllWidgets(context)
             localTick++
             errorMessage = null
@@ -451,6 +453,7 @@ private fun DayDetailPopupScreen(
         }
         val deleted = CalendarRepository.deleteEvent(context, id)
         if (deleted) {
+            SyncChangeNotifier.refreshBaselineSilently(context, config)
             CalendarWidgetProvider.updateAllWidgets(context)
             localTick++
             errorMessage = null
@@ -1189,18 +1192,20 @@ private fun DayDetailPopupScreen(
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
-                                        if (!ev.location.isNullOrBlank()) {
+                                        val cleanLoc = CalendarRepository.stripEmails(ev.location)
+                                        if (!cleanLoc.isNullOrBlank()) {
                                             Text(
-                                                text = ev.location,
+                                                text = cleanLoc,
                                                 color = subColor,
                                                 fontSize = 11.sp,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
-                                        if (!ev.description.isNullOrBlank()) {
+                                        val cleanDesc = CalendarRepository.stripEmails(ev.description)
+                                        if (!cleanDesc.isNullOrBlank()) {
                                             Text(
-                                                text = ev.description,
+                                                text = cleanDesc,
                                                 color = subColor.copy(alpha = 0.9f),
                                                 fontSize = 11.sp,
                                                 maxLines = 3,

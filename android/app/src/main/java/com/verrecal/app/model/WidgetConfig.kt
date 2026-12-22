@@ -59,7 +59,7 @@ data class DateAppearanceConfig(
     val borderWidth: Float = 1f,
     val weekendTextColor: String = "#cbd5e1",
     val weekendBgColor: String = "#10ffffff",
-    val eventDayBgColor: String = "#297da2d9",
+    val eventDayBgColor: String = "#00000000",
     val eventDayBorderEnabled: Boolean = false,
     val eventDayBorderColor: String = "#7da2d9",
     val gap: Float = 2f

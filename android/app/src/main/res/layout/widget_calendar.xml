@@ -9,7 +9,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:contentDescription="@string/widget_name"
-        android:scaleType="fitXY" />
+        android:scaleType="fitCenter" />
 
     <!-- 6x7 interactive day grid overlay dynamically padded to match GlassWidgetRenderer -->
     <LinearLayout
@@ -105,34 +105,41 @@
     </LinearLayout>
 
     <!-- Header touch targets placed on top so navigation always takes priority -->
-    <LinearLayout
+    <FrameLayout
         android:id="@+id/widget_header_bar"
         android:layout_width="match_parent"
         android:layout_height="38dp"
-        android:layout_gravity="top"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_gravity="top">
 
-        <FrameLayout
-            android:id="@+id/btn_prev"
-            android:layout_width="32dp"
-            android:layout_height="match_parent" />
-
-        <FrameLayout
-            android:id="@+id/btn_month"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="wrap_content"
             android:layout_height="match_parent"
-            android:layout_weight="1" />
+            android:layout_gravity="center"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <FrameLayout
-            android:id="@+id/btn_next"
-            android:layout_width="30dp"
-            android:layout_height="match_parent" />
+            <FrameLayout
+                android:id="@+id/btn_prev"
+                android:layout_width="28dp"
+                android:layout_height="match_parent" />
+
+            <FrameLayout
+                android:id="@+id/btn_month"
+                android:layout_width="96dp"
+                android:layout_height="match_parent" />
+
+            <FrameLayout
+                android:id="@+id/btn_next"
+                android:layout_width="28dp"
+                android:layout_height="match_parent" />
+        </LinearLayout>
 
         <FrameLayout
             android:id="@+id/btn_add_event"
             android:layout_width="30dp"
-            android:layout_height="match_parent" />
-    </LinearLayout>
+            android:layout_height="match_parent"
+            android:layout_gravity="end|center_vertical"
+            android:layout_marginEnd="24dp" />
+    </FrameLayout>
 
 </FrameLayout>

@@ -93,6 +93,16 @@ export const RECURRENCE_LABELS: Record<string, string> = {
   yearly: 'Chaque année',
 };
 
+/** Remove any email address or mailto link from displayed calendar text. */
+export function stripEmailAddresses(raw?: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/(?:mailto:)?[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '')
+    .replace(/[<>()]\s*[<>()]/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s·\-,;]+|[\s·\-,;]+$/g, '');
+}
+
 /** Extract only a clean first name from a Google display name or email address (never returns full email). */
 export function extractFirstName(raw?: string): string | null {
   const trimmed = (raw || '').trim();
@@ -557,7 +567,7 @@ export const createDefaultWidgetConfig = (
       borderWidth: 1,
       weekendTextColor: '#cbd5e1',
       weekendBgColor: 'rgba(255,255,255,0.06)',
-      eventDayBgColor: 'rgba(125,162,217,0.16)',
+      eventDayBgColor: 'transparent',
       eventDayBorderEnabled: false,
       eventDayBorderColor: '#7da2d9',
       gap: 2,
@@ -741,7 +751,7 @@ export const PRESET_CONFIGS: Array<{
           textColor: '#0f172a',
           weekendTextColor: '#475569',
           weekendBgColor: 'rgba(15,23,42,0.04)',
-          eventDayBgColor: 'rgba(59,91,140,0.12)',
+          eventDayBgColor: 'transparent',
         },
         today: {
           ...base.calendar.today,
@@ -805,7 +815,7 @@ export const PRESET_CONFIGS: Array<{
           textColor: '#f8fafc',
           weekendTextColor: '#94a3b8',
           weekendBgColor: 'rgba(255,255,255,0.04)',
-          eventDayBgColor: 'rgba(226,163,132,0.16)',
+          eventDayBgColor: 'transparent',
         },
         today: {
           ...base.calendar.today,
@@ -866,7 +876,7 @@ export const PRESET_CONFIGS: Array<{
           textColor: '#f8fafc',
           weekendTextColor: '#cbd5e1',
           weekendBgColor: 'transparent',
-          eventDayBgColor: 'rgba(255,255,255,0.1)',
+          eventDayBgColor: 'transparent',
         },
         today: {
           ...base.calendar.today,
@@ -929,7 +939,7 @@ export const PRESET_CONFIGS: Array<{
           textColor: '#1e1b4b',
           weekendTextColor: '#5b21b6',
           weekendBgColor: 'rgba(255,255,255,0.1)',
-          eventDayBgColor: 'rgba(196,181,253,0.2)',
+          eventDayBgColor: 'transparent',
         },
         today: {
           ...base.calendar.today,

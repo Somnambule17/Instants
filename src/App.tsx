@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, X } from 'lucide-react';
 import {
   CalendarEventItem,
   SavedPalette,
@@ -91,6 +92,27 @@ export default function App() {
   const [viewDate, setViewDate] = useState<Date>(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [selectedDate, setSelectedDate] = useState<Date>(today);
   const [androidModalOpen, setAndroidModalOpen] = useState(false);
+  const [syncToast, setSyncToast] = useState<{ title: string; body: string } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showSyncToast = (title: string, body: string) => {
+    setSyncToast({ title, body });
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setSyncToast(null);
+      toastTimerRef.current = null;
+    }, 4200);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -176,6 +198,7 @@ export default function App() {
       id: `custom-${Date.now()}`,
     };
     setCustomEvents((prev) => [...prev, item]);
+    showSyncToast('Nouvel événement synchronisé', item.title);
     const [y, m, d] = newEvent.dateKey.split('-').map(Number);
     if (y && m && d) {
       const target = new Date(y, m - 1, d);
@@ -198,6 +221,7 @@ export default function App() {
     if (!customEvents.some((item) => item.id === targetId)) {
       setDeletedEventIds((prev) => (prev.includes(targetId) ? prev : [...prev, targetId]));
     }
+    showSyncToast('Événement modifié', clean.title);
     const [y, m, d] = clean.dateKey.split('-').map(Number);
     if (y && m && d) {
       const target = new Date(y, m - 1, d);
@@ -207,11 +231,13 @@ export default function App() {
   };
 
   const handleDeleteEvent = (eventId: string) => {
+    const removed = events.find((item) => item.id === eventId || item.baseId === eventId);
     if (customEvents.some((item) => item.id === eventId)) {
       setCustomEvents((prev) => prev.filter((item) => item.id !== eventId));
     } else {
       setDeletedEventIds((prev) => (prev.includes(eventId) ? prev : [...prev, eventId]));
     }
+    showSyncToast('Événement supprimé', removed?.title || 'Agenda synchronisé');
   };
 
   const handleSavePalette = (name: string) => {
@@ -278,6 +304,36 @@ export default function App() {
 
   return (
     <div className="min-h-screen lg:h-screen flex flex-col bg-[#0b0e14] text-slate-100">
+      {/* Top slide-down sync notification banner */}
+      <div
+        aria-live="polite"
+        className={`fixed top-3 left-1/2 -translate-x-1/2 z-[100] w-[calc(100%-2rem)] max-w-sm transition-all duration-300 ease-out ${
+          syncToast
+            ? 'translate-y-0 opacity-100 pointer-events-auto'
+            : '-translate-y-full opacity-0 pointer-events-none'
+        }`}
+      >
+        {syncToast && (
+          <div className="flex items-start gap-3 px-4 py-3 rounded-2xl border border-white/20 bg-[#141e30]/92 backdrop-blur-xl shadow-[0_18px_40px_-10px_rgba(2,6,23,0.75)]">
+            <div className="w-8 h-8 rounded-full bg-[#7da2d9]/20 text-[#93b4e4] flex items-center justify-center shrink-0">
+              <Bell className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold text-white leading-snug">{syncToast.title}</div>
+              <div className="text-[11px] text-slate-300 truncate">{syncToast.body}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSyncToast(null)}
+              aria-label="Fermer la notification"
+              className="w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:bg-white/10 hover:text-white transition-colors shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+
       {/* Clean 3-zone top bar */}
       <header className="h-14 px-5 lg:px-6 bg-[#0e1218] border-b border-white/[0.08] flex items-center justify-between gap-8 shrink-0">
         <a
