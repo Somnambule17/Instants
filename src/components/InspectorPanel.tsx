@@ -991,7 +991,74 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               )}
             </AccordionSection>
 
-            <AccordionSection title="Indicateurs d’événements">
+            <AccordionSection title="Indicateurs d’événements" defaultOpen={true}>
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className="w-6 h-6 rounded-full shrink-0 border border-white/30 shadow-sm"
+                    style={{
+                      background:
+                        'conic-gradient(from 0deg, #ff3b30, #ff9500, #facc15, #22c55e, #06b6d4, #3b82f6, #a855f7, #ec4899, #ff3b30)',
+                    }}
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-[12px] font-semibold text-slate-100 leading-tight">
+                      Pastilles multicolores
+                    </div>
+                    <div className="text-[10px] text-slate-400 leading-snug">
+                      Couleurs aléatoires, tous agendas confondus
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(config.calendar.indicators.randomColors)}
+                  aria-label="Activer ou désactiver les pastilles multicolores"
+                  onClick={() =>
+                    onChange((p) => ({
+                      ...p,
+                      calendar: {
+                        ...p.calendar,
+                        indicators: {
+                          ...p.calendar.indicators,
+                          randomColors: !p.calendar.indicators.randomColors,
+                        },
+                      },
+                    }))
+                  }
+                  className="relative shrink-0 h-8 w-[72px] rounded-full p-0.5 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 border"
+                  style={
+                    config.calendar.indicators.randomColors
+                      ? {
+                          background:
+                            'linear-gradient(90deg, #ff3b30, #ff9500, #facc15, #22c55e, #06b6d4, #3b82f6, #a855f7, #ec4899)',
+                          borderColor: 'rgba(255,255,255,0.45)',
+                          boxShadow: '0 0 14px rgba(168,85,247,0.45)',
+                        }
+                      : {
+                          backgroundColor: 'rgba(51,65,85,0.75)',
+                          borderColor: 'rgba(255,255,255,0.14)',
+                        }
+                  }
+                >
+                  <span
+                    className={`absolute inset-y-0 flex items-center text-[10px] font-extrabold tracking-wide transition-opacity ${
+                      config.calendar.indicators.randomColors
+                        ? 'left-2.5 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]'
+                        : 'right-2.5 text-slate-300'
+                    }`}
+                  >
+                    {config.calendar.indicators.randomColors ? 'ON' : 'OFF'}
+                  </span>
+                  <span
+                    className={`block w-6 h-6 rounded-full bg-white shadow-md transition-transform duration-200 ${
+                      config.calendar.indicators.randomColors ? 'translate-x-[42px]' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
               <ToggleRow
                 label="Points colorés"
                 checked={config.calendar.indicators.showDots}

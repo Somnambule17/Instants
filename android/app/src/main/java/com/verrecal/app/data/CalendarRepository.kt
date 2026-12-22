@@ -57,6 +57,41 @@ object CalendarRepository {
 
     private val EMAIL_REGEX = Regex("(?i)(?:mailto:)?[A-Z0-9._%+\\-]+@[A-Z0-9.\\-]+\\.[A-Z]{2,}")
 
+    val RANDOM_EVENT_PALETTE: IntArray = intArrayOf(
+        0xFFFF3B30.toInt(),
+        0xFFFF6B35.toInt(),
+        0xFFFF9500.toInt(),
+        0xFFFACC15.toInt(),
+        0xFFA3E635.toInt(),
+        0xFF22C55E.toInt(),
+        0xFF10B981.toInt(),
+        0xFF14B8A6.toInt(),
+        0xFF06B6D4.toInt(),
+        0xFF0EA5E9.toInt(),
+        0xFF3B82F6.toInt(),
+        0xFF6366F1.toInt(),
+        0xFF8B5CF6.toInt(),
+        0xFFA855F7.toInt(),
+        0xFFEC4899.toInt(),
+        0xFFF43F5E.toInt()
+    )
+
+    fun randomEventColor(event: DeviceEvent): Int {
+        val seed = "${event.id}|${event.title}|${event.date}|${event.calendarId}"
+        var hash = -2128831035 // 0x811c9dc5 (FNV-1a offset basis)
+        for (ch in seed) {
+            hash = hash xor ch.code
+            hash *= 16777619
+        }
+        val idx = (hash and 0x7FFFFFFF) % RANDOM_EVENT_PALETTE.size
+        return RANDOM_EVENT_PALETTE[idx]
+    }
+
+    fun resolveEventColor(event: DeviceEvent, randomColors: Boolean): Int {
+        if (randomColors) return randomEventColor(event)
+        return if (event.color != 0) event.color else 0xFF60A5FA.toInt()
+    }
+
     fun stripEmails(raw: String?): String? {
         if (raw.isNullOrBlank()) return null
         val cleaned = raw

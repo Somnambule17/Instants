@@ -581,6 +581,7 @@ export const createDefaultWidgetConfig = (
       barHeight: 2,
       position: 'bottom',
       maxPerDay: 3,
+      randomColors: false,
     },
     weekdays: {
       visible: true,
@@ -960,3 +961,33 @@ export const PRESET_CONFIGS: Array<{
     }),
   },
 ];
+
+export const RANDOM_EVENT_PALETTE: string[] = [
+  '#ff3b30',
+  '#ff6b35',
+  '#ff9500',
+  '#facc15',
+  '#a3e635',
+  '#22c55e',
+  '#10b981',
+  '#14b8a6',
+  '#06b6d4',
+  '#0ea5e9',
+  '#3b82f6',
+  '#6366f1',
+  '#8b5cf6',
+  '#a855f7',
+  '#ec4899',
+  '#f43f5e',
+];
+
+export function getRandomEventColor(seedKey: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < seedKey.length; i++) {
+    hash ^= seedKey.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const idx = (hash >>> 0) % RANDOM_EVENT_PALETTE.length;
+  return RANDOM_EVENT_PALETTE[idx];
+}
+

@@ -38,6 +38,7 @@ import {
   expandEventsForRange,
   extractFirstName,
   getISOWeekNumber,
+  getRandomEventColor,
   isFrenchSchoolHoliday,
   stripEmailAddresses,
   toDateKey,
@@ -266,6 +267,9 @@ export const AndroidPhoneCanvas: React.FC<AndroidPhoneCanvasProps> = ({
   }, [dayDetailKey, tasks, activeWidget.sources.tasksEnabled, activeWidget.sources.hideCompletedTasks]);
 
   const getDetailEventColor = (ev: CalendarEventItem): string => {
+    if (activeWidget.calendar.indicators.randomColors) {
+      return getRandomEventColor(`${ev.id}|${ev.title}|${ev.dateKey}|${ev.calendarId}`);
+    }
     if (ev.customColor) return ev.customColor;
     const { specialDays } = activeWidget.calendar;
     if (ev.specialKind === 'holiday') return specialDays.frenchHolidayColor;

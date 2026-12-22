@@ -1190,7 +1190,12 @@ private fun DayDetailPopupScreen(
                             }
                         } else {
                             events.forEach { ev ->
-                                val accent = if (ev.color != 0) Color(ev.color) else Color(0xFF60A5FA)
+                                val accent = Color(
+                                    CalendarRepository.resolveEventColor(
+                                        ev,
+                                        config.calendar.indicators.randomColors
+                                    )
+                                )
                                 val timeLabel = if (ev.allDay) {
                                     "Journée entière"
                                 } else if (ev.endTime != null) {

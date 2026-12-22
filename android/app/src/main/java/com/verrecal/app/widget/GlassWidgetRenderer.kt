@@ -422,7 +422,10 @@ object GlassWidgetRenderer {
                     val showCountBubble = dayEvs.size > config.calendar.indicators.maxPerDay || neededW > availableW
 
                     if (showCountBubble) {
-                        val badgeColor = if (dayEvs.first().color != 0) dayEvs.first().color else Color.parseColor("#60a5fa")
+                        val badgeColor = CalendarRepository.resolveEventColor(
+                            dayEvs.first(),
+                            config.calendar.indicators.randomColors
+                        )
                         val badgeH = max(dp(11f), dotR * 2.9f)
                         val countLabel = dayEvs.size.toString()
                         val badgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -451,7 +454,10 @@ object GlassWidgetRenderer {
                         var dx = cx - totalW / 2f + dotR
                         val dy = min(rowTop + cellH - dotR - dp(1.5f), rowCenterY + dp(9f))
                         for (ev in dayEvs) {
-                            dotPaint.color = if (ev.color != 0) ev.color else Color.parseColor("#60a5fa")
+                            dotPaint.color = CalendarRepository.resolveEventColor(
+                                ev,
+                                config.calendar.indicators.randomColors
+                            )
                             canvas.drawCircle(dx, dy, dotR, dotPaint)
                             dx += dotR * 2 + gap
                         }
@@ -484,7 +490,10 @@ object GlassWidgetRenderer {
                 val rowH = dp(24f)
                 for (ev in upcoming) {
                     if (ey + rowH > padB) break
-                    val barColor = if (ev.color != 0) ev.color else Color.parseColor("#60a5fa")
+                    val barColor = CalendarRepository.resolveEventColor(
+                        ev,
+                        config.calendar.indicators.randomColors
+                    )
                     dotPaint.color = barColor
                     canvas.drawRoundRect(
                         RectF(padL, ey + dp(3f), padL + dp(3f), ey + rowH - dp(5f)),

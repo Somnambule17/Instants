@@ -74,7 +74,8 @@ data class EventIndicatorsConfig(
     val dotSize: Float = 4f,
     val barHeight: Float = 2f,
     val position: String = "bottom",
-    val maxPerDay: Int = 3
+    val maxPerDay: Int = 3,
+    val randomColors: Boolean = false
 )
 
 @Serializable

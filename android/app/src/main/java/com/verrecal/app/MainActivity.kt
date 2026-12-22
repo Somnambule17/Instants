@@ -20,6 +20,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -70,8 +72,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.size
@@ -1053,6 +1057,120 @@ private fun VerreCalEditorScreen() {
                         activeTrackColor = Color(0xFF7DA2D9)
                     )
                 )
+
+                // Prominent multicolor ON/OFF toggle
+                val isMulticolorOn = config.calendar.indicators.randomColors
+                val rainbowBrush = Brush.horizontalGradient(
+                    listOf(
+                        Color(0xFFFF3B30),
+                        Color(0xFFFF9500),
+                        Color(0xFFFACC15),
+                        Color(0xFF22C55E),
+                        Color(0xFF06B6D4),
+                        Color(0xFF3B82F6),
+                        Color(0xFFA855F7),
+                        Color(0xFFEC4899)
+                    )
+                )
+                val rainbowWheel = Brush.sweepGradient(
+                    listOf(
+                        Color(0xFFFF3B30),
+                        Color(0xFFFF9500),
+                        Color(0xFFFACC15),
+                        Color(0xFF22C55E),
+                        Color(0xFF06B6D4),
+                        Color(0xFF3B82F6),
+                        Color(0xFFA855F7),
+                        Color(0xFFEC4899),
+                        Color(0xFFFF3B30)
+                    )
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White.copy(alpha = 0.05f))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+                        .clickable {
+                            val next = !isMulticolorOn
+                            config = config.copy(
+                                calendar = config.calendar.copy(
+                                    indicators = config.calendar.indicators.copy(randomColors = next)
+                                )
+                            )
+                            ConfigStore.saveConfig(context, config)
+                            CalendarWidgetProvider.updateAllWidgets(context)
+                        }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(rainbowWheel)
+                                .border(1.5.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = "Pastilles multicolores",
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp
+                            )
+                            Text(
+                                text = "Couleurs aléatoires, tous agendas confondus",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(74.dp)
+                            .height(34.dp)
+                            .clip(CircleShape)
+                            .then(
+                                if (isMulticolorOn) {
+                                    Modifier.background(rainbowBrush)
+                                } else {
+                                    Modifier.background(Color(0xFF334155).copy(alpha = 0.85f))
+                                }
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = if (isMulticolorOn) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.16f),
+                                shape = CircleShape
+                            )
+                            .padding(horizontal = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (isMulticolorOn) "ON" else "OFF",
+                            color = if (isMulticolorOn) Color.White else Color(0xFFCBD5E1),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier
+                                .align(if (isMulticolorOn) Alignment.CenterStart else Alignment.CenterEnd)
+                                .padding(horizontal = 6.dp)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(if (isMulticolorOn) Alignment.CenterEnd else Alignment.CenterStart)
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                        )
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

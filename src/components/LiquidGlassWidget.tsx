@@ -21,6 +21,7 @@ import {
   addDays,
   expandEventsForRange,
   getISOWeekNumber,
+  getRandomEventColor,
   isFrenchSchoolHoliday,
   toDateKey,
 } from '../data/calendarData';
@@ -185,6 +186,9 @@ export const LiquidGlassWidget: React.FC<LiquidGlassWidgetProps> = ({
   };
 
   const getEventColor = (ev: CalendarEventItem): string => {
+    if (calendar.indicators.randomColors) {
+      return getRandomEventColor(`${ev.id}|${ev.title}|${ev.dateKey}|${ev.calendarId}`);
+    }
     if (ev.customColor) return ev.customColor;
     if (ev.specialKind === 'holiday') return calendar.specialDays.frenchHolidayColor;
     if (ev.specialKind === 'birthday') return calendar.specialDays.birthdayColor;

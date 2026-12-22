@@ -86,6 +86,7 @@ export interface EventIndicatorsConfig {
   barHeight: number; // 2-6 px
   position: IndicatorPosition;
   maxPerDay: number; // 1-4
+  randomColors?: boolean;
 }
 
 export interface WeekdayHeaderConfig {
